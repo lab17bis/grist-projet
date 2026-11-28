@@ -229,7 +229,10 @@
       }).catch(function () { appliquerReglages({}); });
     // Le schéma sert à repérer les colonnes manquantes d'une table déjà présente.
     var schema = !PUBLIC ? chargerSchema().catch(function () { return null; }) : null;
-    return Promise.all([config, schema].concat(TABLES_LUES.map(function (t) {
+    // Règles d'accès : lisibles par les propriétaires seulement ; sert à repérer les règles de sécurité à ajouter.
+    var acl = !PUBLIC ? grist.docApi.fetchTable('_grist_ACLRules').then(function (c) { meta.memosACL = lignesDepuisColonnes(c).map(function (r) { return r.memo || ''; }); })
+      .catch(function () { meta.memosACL = null; }) : null;
+    return Promise.all([config, schema, acl].concat(TABLES_LUES.map(function (t) {
       // Page publique : ni personnes, ni comptes, ni journal, ni documents, ni actions ne sont lus.
       if (PUBLIC && t !== 'Structures' && t !== 'Projets') { data[t] = []; return Promise.resolve(); }
       return grist.docApi.fetchTable(t)
@@ -2365,7 +2368,18 @@
     return fetch('schema.json').then(function (r) { return r.json(); }).then(function (j) { schemaCache = j; return j; });
   }
   function miseAJourNecessaire() {
-    return !DEMO && !PUBLIC && meta.lu && aTable('Actions') && aTable('Personnes') && (!aColonne('Actions', 'Parent') || !aColonne('Personnes', 'Role') || !aColonne('Projets', 'Admins'));
+    return !DEMO && !PUBLIC && meta.lu && aTable('Actions') && aTable('Personnes') && (!aColonne('Actions', 'Parent') || !aColonne('Personnes', 'Role') || !aColonne('Projets', 'Admins') || reglesSecuriteManquantes());
+  }
+  // Règles ajoutées après coup (rule.avant du schéma) absentes d'un document : visible seulement par un propriétaire,
+  // seul à lire les règles. Ne compte que les règles dont la table et les colonnes existent dans le document.
+  function reglesSecuriteManquantes() {
+    if (!meta.memosACL || !schemaCache) return false;
+    var res = {}; schemaCache.acl.resources.forEach(function (r) { res[r.id] = r; });
+    return schemaCache.acl.rules.some(function (r) {
+      var rs = res[r.resource];
+      return r.avant && /jamais lisibles? sans compte/.test(r.memo || '') && rs && aTable(rs.tableId) &&
+        rs.colIds.split(',').every(function (c) { return c === '*' || aColonne(rs.tableId, c); }) && meta.memosACL.indexOf(r.memo) < 0;
+    });
   }
   // Document où Projets existe déjà (créée à la main ou par une version ancienne) mais
   // où il manque des tables ou des colonnes : le widget le signale au lieu de se taire.
@@ -2396,8 +2410,10 @@
   }
   function bandeauMiseAJour() {
     if (!miseAJourNecessaire()) return bandeauComplement();
+    var seulesRegles = aColonne('Actions', 'Parent') && aColonne('Personnes', 'Role') && aColonne('Projets', 'Admins');
     return '<div class="fr-notice fr-notice--info sp-notice"><div class="fr-container"><div class="fr-notice__body">' +
-      '<p class="fr-notice__title">Nouvelle version : sous-actions, jalons, dépendances entre actions et rôle « Administration ». ' +
+      '<p class="fr-notice__title">' + (seulesRegles ? 'Mise à jour de sécurité : si le document est rendu public, les actions, le journal, les documents des projets et les adresses des personnes ne seront plus lisibles sans compte. ' :
+        'Nouvelle version : sous-actions, jalons, dépendances entre actions et rôle « Administration ». ') +
       'Un propriétaire du document doit la mettre à jour. ' +
       '<button type="button" class="fr-link" data-action="mettre-a-jour">Mettre à jour le document</button></p></div></div></div>';
   }

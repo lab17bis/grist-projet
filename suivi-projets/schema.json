@@ -1378,6 +1378,46 @@
     "memo": "Fiche d’une personne en Administration : propriétaires seulement",
     "userAttributes": "",
     "avant": true
+   },
+   {
+    "resource": 5,
+    "aclFormula": "not user.IsLoggedIn",
+    "aclFormulaParsed": "[\"Not\", [\"Attr\", [\"Name\", \"user\"], \"IsLoggedIn\"]]",
+    "permissionsText": "-R",
+    "rulePos": 11.9,
+    "memo": "Actions des projets : jamais lisibles sans compte (document public)",
+    "userAttributes": "",
+    "avant": true
+   },
+   {
+    "resource": 7,
+    "aclFormula": "not user.IsLoggedIn",
+    "aclFormulaParsed": "[\"Not\", [\"Attr\", [\"Name\", \"user\"], \"IsLoggedIn\"]]",
+    "permissionsText": "-R",
+    "rulePos": 16.9,
+    "memo": "Journal des projets : jamais lisible sans compte (document public)",
+    "userAttributes": "",
+    "avant": true
+   },
+   {
+    "resource": 9,
+    "aclFormula": "not user.IsLoggedIn",
+    "aclFormulaParsed": "[\"Not\", [\"Attr\", [\"Name\", \"user\"], \"IsLoggedIn\"]]",
+    "permissionsText": "-R",
+    "rulePos": 21.9,
+    "memo": "Documents des projets : jamais lisibles sans compte (document public)",
+    "userAttributes": "",
+    "avant": true
+   },
+   {
+    "resource": 13,
+    "aclFormula": "not user.IsLoggedIn",
+    "aclFormulaParsed": "[\"Not\", [\"Attr\", [\"Name\", \"user\"], \"IsLoggedIn\"]]",
+    "permissionsText": "-R",
+    "rulePos": 4.9,
+    "memo": "Adresses des personnes : jamais lisibles sans compte (document public)",
+    "userAttributes": "",
+    "avant": true
    }
   ]
  }
