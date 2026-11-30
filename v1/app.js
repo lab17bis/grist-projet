@@ -2842,8 +2842,8 @@
   // Événements
   // ---------------------------------------------------------------------------
 
-  // Les réglages et les rôles sont dans la coque à onglets, hors de #sp-app : on écoute la coque entière.
-  var ecoute = document.getElementById('sp-coque') || app;
+  // Les réglages et les rôles sont dans la coque à onglets, hors de #sp-app, et en page d'usage l'outil sort de la coque : on écoute le document entier.
+  var ecoute = document;
   ecoute.addEventListener('click', function (e) {
     var inst = e.target.closest('[data-installer]');
     if (inst) { inst.disabled = true; installer(inst.getAttribute('data-installer') === 'exemple'); return; }
