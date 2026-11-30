@@ -16,7 +16,7 @@ def ouvrir(b, tables, table):
     pg.route('https://data.geopf.fr/**', lambda r: r.fulfill(status=204))
     pg.route(f'http://localhost:{PORT}/__hote.html', lambda r: r.fulfill(status=200, content_type='text/html', body=HOTE))
     pg.goto(f'http://localhost:{PORT}/__hote.html')
-    pg.evaluate('([m,u]) => { window.MOCK = m; charger(u); }', [{'tables': tables, 'table': table, 'utilisateur': {'email': 'test@exemple.fr', 'nom': 'Test'}}, '/suivi-projets/index.html'])
+    pg.evaluate('([m,u]) => { window.MOCK = m; charger(u); }', [{'tables': tables, 'table': table, 'utilisateur': {'email': 'test@exemple.fr', 'nom': 'Test'}}, '/index.html'])
     pg.wait_for_timeout(1500)
     return pg, pg.frame_locator('#w'), err
 def texte(f): return f.locator('body').inner_text()

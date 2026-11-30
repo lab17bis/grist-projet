@@ -11,7 +11,7 @@ def verifier(nom, cond):
 RACINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 MOCK = open(os.environ.get('MOCK', '/home/claude/test/grist-mock.js')).read()
 HOTE = '<!DOCTYPE html><html><body style="margin:0"><iframe id="w" style="width:100%;height:100vh;border:0"></iframe><script>window.charger=function(u){document.getElementById("w").src=u;};</script></body></html>'
-sch = json.load(open(os.path.join(RACINE, 'suivi-projets', 'schema.json')))['tables']
+sch = json.load(open(os.path.join(RACINE, 'schema.json')))['tables']
 def tables(email_donnee):
     t = {}
     for nom, cols in sch.items():
@@ -27,7 +27,7 @@ def essai(b, email_donnee):
     pg.route('**/grist-plugin-api.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=MOCK))
     pg.route(f'http://localhost:{PORT}/__hote.html', lambda r: r.fulfill(status=200, content_type='text/html', body=HOTE))
     pg.goto(f'http://localhost:{PORT}/__hote.html')
-    pg.evaluate('([m,u]) => { window.MOCK = m; charger(u); }', [{'tables': tables(email_donnee), 'table': 'Projets', 'utilisateur': {'email': 'test@exemple.fr', 'nom': 'Test'}}, '/suivi-projets/index.html#/nouveau'])
+    pg.evaluate('([m,u]) => { window.MOCK = m; charger(u); }', [{'tables': tables(email_donnee), 'table': 'Projets', 'utilisateur': {'email': 'test@exemple.fr', 'nom': 'Test'}}, '/index.html#/nouveau'])
     pg.wait_for_timeout(2500)
     f = pg.frame_locator('#w')
     f.locator('.sp-ajout-personne').first.click()

@@ -11,7 +11,7 @@ def ok(nom, cond, detail=""):
 
 
 def reglages(pg):
-    pg.goto(BASE + "/suivi-projets/#/")
+    pg.goto(BASE + "/#/")
     pg.wait_for_selector(".sp-cartes")
     pg.locator("label.fr-label", has_text="Réglages").first.click()
     pg.wait_for_selector("#nc-existante")
@@ -21,11 +21,11 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={"width": 1300, "height": 1000})
     # Régression 2026-11-26 : le style commun masquait tout élément dont l'id finit par « -etat » (filtre État de la banque).
-    pg.goto(BASE + "/suivi-projets/#/"); pg.wait_for_selector(".sp-cartes")
+    pg.goto(BASE + "/#/"); pg.wait_for_selector(".sp-cartes")
     ok("filtre État visible dans la banque", pg.locator("#f-etat").is_visible())
     pg.on("pageerror", lambda e: err.append("pageerror: %s" % e))
     pg.on("console", lambda m: err.append("console: %s" % m.text) if m.type == "error" and "ERR_TUNNEL" not in m.text and "favicon" not in m.text and "404" not in m.text else None)
-    pg.goto(BASE + "/suivi-projets/")
+    pg.goto(BASE + "/")
     pg.wait_for_selector(".sp-cartes")
 
     # état d'origine : trois filtres, pas de thématique sur la carte
@@ -60,7 +60,7 @@ with sync_playwright() as p:
     ok("filtre Thématiques filtre la banque", 0 < apres < avant, "%d -> %d" % (avant, apres))
 
     # (d) onglet Rendez-vous
-    pg.goto(BASE + "/suivi-projets/#/projet/1")
+    pg.goto(BASE + "/#/projet/1")
     pg.wait_for_selector("label[for=o-rendezvous]")
     ok("onglet Rendez-vous avec compteur", "Rendez-vous (2)" in pg.inner_text(".sp-onglets"))
     pg.click("label[for=o-rendezvous]")
@@ -86,7 +86,7 @@ with sync_playwright() as p:
     pg.click("[data-action=supprimer]")
     pg.wait_for_selector("text=Rendez-vous (2)")
     ok("rendez-vous supprimé", "Notes corrigées." not in pg.inner_text("#sp-app"))
-    pg.goto(BASE + "/suivi-projets/#/projet/2")
+    pg.goto(BASE + "/#/projet/2")
     pg.wait_for_selector("label[for=o-rendezvous]")
     pg.click("label[for=o-rendezvous]")
     ok("rendez-vous d'un autre projet séparés", "Recueil des besoins" in pg.inner_text("#sp-app") and "Point d'étape" not in pg.inner_text("#sp-app"))

@@ -2,6 +2,9 @@
 
 Les adresses `/v1/` ne changent pas : chaque version ajoute ou corrige, sans retirer ce qui existe.
 
+## 2026-11-30 (adresse)
+- L'outil est désormais directement à l'adresse `https://lab17bis.github.io/grist-projet/v1/`, comme les autres widgets `grist-*`. Le dossier `suivi-projets/` et la page de renvoi disparaissent : l'ancienne adresse `…/v1/suivi-projets/` ne répond plus (l'outil était encore en développement). Dans un document Grist déjà branché dessus, remplacer l'adresse du widget par la nouvelle.
+
 ## 2026-11-28 (document public)
 - Sécurité : un document rendu public pour la page publique laissait un visiteur sans compte lire, par l'API de Grist, les actions, le journal et les documents des projets non restreints, et les adresses des personnes. Nouvelles règles d'accès : ces données ne sont jamais lisibles sans compte. La page publique n'en a pas besoin et reste inchangée.
 - Posées à l'installation des tables. Dans un document existant, un bandeau « Mise à jour de sécurité » s'affiche pour les propriétaires (seuls à lire les règles) ; le bouton *Mettre à jour le document* les ajoute en tête des règles de chaque table, sans toucher aux autres.

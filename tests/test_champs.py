@@ -15,16 +15,16 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={"width": 1300, "height": 1000})
     pg.on("pageerror", lambda e: err.append("pageerror: %s" % e))
     pg.on("console", lambda m: err.append("console: %s" % m.text) if m.type == "error" and "ERR_TUNNEL" not in m.text and "favicon" not in m.text and "404" not in m.text else None)
-    pg.goto(BASE + "/suivi-projets/")
+    pg.goto(BASE + "/")
     pg.wait_for_selector(".sp-cartes")
 
     # 1. formulaire d'origine : Mission présente
-    pg.goto(BASE + "/suivi-projets/#/nouveau")
+    pg.goto(BASE + "/#/nouveau")
     pg.wait_for_selector("form[data-form=projet]")
     ok("Mission visible par défaut", pg.locator("#p-mission").count() == 1)
 
     # 2. Réglages : masquer Mission et Objectifs, ajouter « Livrable final » et un choix
-    pg.goto(BASE + "/suivi-projets/#/")
+    pg.goto(BASE + "/#/")
     pg.wait_for_selector(".sp-cartes")
     pg.locator("label.fr-label", has_text="Réglages").first.click()
     pg.wait_for_selector("[data-champ-masque=Mission]")
@@ -55,7 +55,7 @@ with sync_playwright() as p:
     pg.locator(".cl-barre .cl-onglets label", has_text="Aperçu").click()
 
     # 4. formulaire : Mission absente, champs perso présents
-    pg.goto(BASE + "/suivi-projets/#/nouveau")
+    pg.goto(BASE + "/#/nouveau")
     pg.wait_for_selector("form[data-form=projet]")
     ok("Mission masquée", pg.locator("#p-mission").count() == 0 and pg.locator("#p-objectifs").count() == 0)
     ok("Livrable final présent", pg.locator("#pp-Livrable_final").count() == 1)
@@ -77,7 +77,7 @@ with sync_playwright() as p:
     # 6. fiche et carte
     ok("fiche : livrable affiché", "Guide d'usage" in pg.inner_text("#sp-app"))
     ok("fiche : indicateur affiché", "Partiel" in pg.inner_text("#sp-app"))
-    pg.goto(BASE + "/suivi-projets/#/")
+    pg.goto(BASE + "/#/")
     pg.wait_for_selector(".sp-cartes")
     ok("carte : livrable affiché", "Livrable final : Guide d'usage" in pg.inner_text(".sp-cartes"))
     b.close()

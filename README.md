@@ -49,12 +49,12 @@ La **vue d'ensemble** commence par les chiffres clés, puis un sommaire « Aller
 
 L'outil s'utilise **dans Grist**, et chaque personne doit y être connectée : le document Grist est l'espace, on y invite les membres de l'équipe. Il peut en plus publier une **banque des projets en lecture seule** sur une page publique (voir « Page publique » plus bas) : seuls les projets non restreints y figurent.
 
-Démonstration avec des données fictives (rien n'est enregistré) : <https://lab17bis.github.io/grist-projet/v1/suivi-projets/>
+Démonstration avec des données fictives (rien n'est enregistré) : <https://lab17bis.github.io/grist-projet/v1/>
 
 ## Le brancher en 3 minutes
 
-1. **Ajouter le widget** : dans un document Grist, même vide, ajoutez une page *Personnalisé* sur n'importe quelle table, avec l'adresse `https://lab17bis.github.io/grist-projet/v1/suivi-projets/` et l'**accès complet au document**.
-2. **Installer** : le widget propose *Créer les tables*, ou *avec un exemple fictif*. Il crée les tables, leurs formules et les **règles d'accès** qui protègent les projets restreints (schéma : [`suivi-projets/schema.json`](suivi-projets/schema.json)). À faire par un propriétaire du document. Les tables existantes ne sont pas modifiées ; si le document a déjà des règles pour ces tables, elles ne sont pas remplacées.
+1. **Ajouter le widget** : dans un document Grist, même vide, ajoutez une page *Personnalisé* sur n'importe quelle table, avec l'adresse `https://lab17bis.github.io/grist-projet/v1/` et l'**accès complet au document**.
+2. **Installer** : le widget propose *Créer les tables*, ou *avec un exemple fictif*. Il crée les tables, leurs formules et les **règles d'accès** qui protègent les projets restreints (schéma : [`schema.json`](schema.json)). À faire par un propriétaire du document. Les tables existantes ne sont pas modifiées ; si le document a déjà des règles pour ces tables, elles ne sont pas remplacées.
 3. **Régler** : dans la barre de l'éditeur, en haut du widget, ouvrez *Réglages*, puis enregistrez.
 4. **Inviter** les personnes dans le document (*Partager*), en éditeur pour les contributeurs, en lecteur pour la consultation.
 
@@ -101,8 +101,8 @@ Les réglages sont enregistrés en JSON dans la **description de la colonne `Con
 | --- | --- |
 | `v1/` | Version stable figée, servie à l'adresse `…/v1/`. Ne pas modifier à la main. |
 | `outils/figer-version.sh` | Copie la version en cours dans `vN/`. |
-| `suivi-projets/` | L'application : banque des projets, fiche projet, mon travail, déclaration, vue d'ensemble, réglages |
-| `suivi-projets/commun/` | En-tête et pied de page configurables, communs aux outils `grist-*` |
+| `index.html`, `app.js`, `app.css` | L'application : banque des projets, fiche projet, mon travail, déclaration, vue d'ensemble, réglages |
+| `commun/` | En-tête et pied de page configurables, communs aux outils `grist-*` |
 | `docs/modele-de-donnees.md` | Tables, valeurs de référence et règles d'accès attendues |
 | `donnees-fictives/` | Jeu d'exemple inventé, utilisé par la démonstration |
 | `modele/` | Modèle de document Grist sans données, à importer |
@@ -123,9 +123,9 @@ Les réglages sont enregistrés en JSON dans la **description de la colonne `Con
 
 ## Version stable et version en cours
 
-Dans Grist, utilisez l'adresse de la **version stable** : `https://lab17bis.github.io/grist-projet/v1/suivi-projets/`. Elle ne change que pour corriger un défaut, sans toucher aux tables ni aux réglages. Une évolution qui les modifie paraît sous une nouvelle adresse (`v2/`) : les documents déjà en service restent sur `v1/` tant que vous ne changez pas l'adresse du widget.
+Dans Grist, utilisez l'adresse de la **version stable** : `https://lab17bis.github.io/grist-projet/v1/`. Elle ne change que pour corriger un défaut, sans toucher aux tables ni aux réglages. Une évolution qui les modifie paraît sous une nouvelle adresse (`v2/`) : les documents déjà en service restent sur `v1/` tant que vous ne changez pas l'adresse du widget.
 
-L'adresse sans numéro (`https://lab17bis.github.io/grist-projet/suivi-projets/`) suit la version en cours de développement. Elle sert à essayer les nouveautés ; ne l'utilisez pas pour un document en service.
+L'adresse sans numéro (`https://lab17bis.github.io/grist-projet/`) suit la version en cours de développement. Elle sert à essayer les nouveautés ; ne l'utilisez pas pour un document en service.
 
 Pour figer une nouvelle version stable après des tests réussis : `sh outils/figer-version.sh 1` (ou `2` pour une version qui change les tables), puis publiez le dépôt.
 
@@ -175,7 +175,7 @@ Grist, widget Grist, widget-outil, gestion de projet en équipe, espace d'équip
 
 ## Page publique
 
-Paramètres de l'adresse : `public=1&doc=<lien>` sur la page `suivi-projets/`. Seules les tables `Structures` et `Projets` sont lues. Les projets de visibilité « Restreint » sont exclus, et l'onglet Publication permet de ne publier que certaines phases ; la visibilité « Ouvert » ne veut pas dire public. Seule la présentation des fiches est affichée (ni synthèse, ni plan d'action, ni journal).
+Paramètres de l'adresse : `public=1&doc=<lien>` sur la page de l’outil. Seules les tables `Structures` et `Projets` sont lues. Les projets de visibilité « Restreint » sont exclus, et l'onglet Publication permet de ne publier que certaines phases ; la visibilité « Ouvert » ne veut pas dire public. Seule la présentation des fiches est affichée (ni synthèse, ni plan d'action, ni journal).
 
 L'onglet **Publication** construit le lien d'une page publique : collez le lien du document Grist partagé en lecture publique (*Partager › Accès public : Lecteur*), puis copiez ou ouvrez le lien obtenu. La page est en lecture seule, sans compte, et n'écrit jamais dans le document. Rendre le document public le rend lisible par l'API de Grist à toute personne qui a son lien : les règles d'accès de l'outil gardent hors de portée des visiteurs sans compte les projets restreints, les actions, le journal, les documents et les adresses des personnes. Les autres colonnes des projets non restreints restent lisibles. L'option `integre=1` retire l'en-tête et le pied de page pour intégrer la page dans un autre site ou dans le [portail](https://github.com/lab17bis/grist-portail).
 

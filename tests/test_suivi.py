@@ -99,12 +99,12 @@ with sync_playwright() as p:
     # ------------------------------------------------------------------ mode démo
     pg = b.new_page(viewport={"width": 1280, "height": 900})
     suivre(pg, "démo")
-    pg.goto(BASE + "/suivi-projets/#/travail", wait_until="networkidle")
+    pg.goto(BASE + "/#/travail", wait_until="networkidle")
     pg.wait_for_timeout(800)
     ok("mon travail : titre", pg.locator("h1:has-text('Mon travail')").count() == 1)
     ok("mon travail : sections", pg.locator("section.sp-bloc").count() == 3)
     pg.screenshot(path=OUT + "mon-travail.png", full_page=True)
-    pg.goto(BASE + "/suivi-projets/", wait_until="networkidle")
+    pg.goto(BASE + "/", wait_until="networkidle")
     pg.wait_for_timeout(800)
     ok("banque : navigation avec « Mon travail » et « Mon profil »", pg.locator(".sp-nav a").count() == 4
        and "Camille Exemple" in pg.locator(".sp-nav__profil").inner_text())
@@ -116,7 +116,7 @@ with sync_playwright() as p:
     ok("bandeau : masqué après « Compris »", pg.locator("button[data-action='vu-attributions']").count() == 0)
 
     # Fiche du projet 1, plan d'action
-    pg.goto(BASE + "/suivi-projets/#/projet/1")
+    pg.goto(BASE + "/#/projet/1")
     pg.wait_for_timeout(300)
     pg.locator("label[for='o-plan']").click()
     pg.wait_for_timeout(200)
@@ -198,7 +198,7 @@ with sync_playwright() as p:
     pg.screenshot(path=OUT + "-gantt.png", full_page=True)
 
     # Rétroplanning depuis le jalon final, puis décalage en chaîne
-    pg.goto(BASE + "/suivi-projets/#/projet/1")
+    pg.goto(BASE + "/#/projet/1")
     pg.wait_for_timeout(300)
     pg.reload(); pg.wait_for_timeout(1000)
     pg.locator("label[for='o-plan']").click()
@@ -231,7 +231,7 @@ with sync_playwright() as p:
     ok("décalage : l'action suivante repoussée", avant != apres and "repoussée de 7 jours" in pg.locator(".fr-alert--success").inner_text(), (avant, apres))
 
     # Projet 3 : action avec seulement une date de fin -> losange, plus un vrai jalon
-    pg.goto(BASE + "/suivi-projets/#/projet/3")
+    pg.goto(BASE + "/#/projet/3")
     pg.wait_for_timeout(300)
     pg.locator("label[for='o-plan']").click()
     pg.wait_for_timeout(200)
@@ -240,7 +240,7 @@ with sync_playwright() as p:
     ok("chronologie : losanges du projet 3", pg.locator(".sp-gantt__jalon").count() == 2, pg.locator(".sp-gantt__jalon").count())
 
     # Journal
-    pg.goto(BASE + "/suivi-projets/#/projet/1")
+    pg.goto(BASE + "/#/projet/1")
     pg.wait_for_timeout(300)
     pg.locator("label[for='o-journal']").click()
     nb = pg.locator(".sp-journal li").count()
@@ -266,7 +266,7 @@ with sync_playwright() as p:
     ok("documents : suppression avec confirmation", pg.locator("a[href='https://exemple.fr/doc']").count() == 0)
 
     # Déclaration : porteur pré-rempli, ajout d'une personne absente
-    pg.goto(BASE + "/suivi-projets/#/nouveau")
+    pg.goto(BASE + "/#/nouveau")
     pg.wait_for_timeout(300)
     ok("déclaration : je suis porteur par défaut", pg.locator("#p-porteurs").locator("xpath=..").locator(".fr-tag").count() == 1)
     ok("déclaration : email (ou son absence) dans la liste", "— sans email" in pg.locator("#p-porteurs").inner_text())
@@ -304,13 +304,13 @@ with sync_playwright() as p:
     ok("déclaration : titre affiché", pg.locator("h1").inner_text() == "Projet de test")
 
     # « Ce n'est pas moi » : membre de l'équipe (signalement) puis porteur (retrait)
-    pg.goto(BASE + "/suivi-projets/#/projet/3")
+    pg.goto(BASE + "/#/projet/3")
     pg.wait_for_timeout(300)
     pg.click("button[data-action='pas-moi']")
     pg.click("button[data-action='confirmer-pas-moi']")
     pg.wait_for_timeout(300)
     ok("pas moi (équipe) : signalement confirmé", "journal" in pg.locator(".fr-alert--success").inner_text())
-    pg.goto(BASE + "/suivi-projets/#/projet/1")
+    pg.goto(BASE + "/#/projet/1")
     pg.wait_for_timeout(300)
     pg.click("button[data-action='pas-moi']")
     pg.click("button[data-action='confirmer-pas-moi']")
@@ -321,7 +321,7 @@ with sync_playwright() as p:
     ok("pas moi : message au journal", pg.locator(".sp-journal li:has-text('désigné(e) par erreur')").count() == 1)
 
     # Vue d'ensemble
-    pg.goto(BASE + "/suivi-projets/#/pilotage")
+    pg.goto(BASE + "/#/pilotage")
     pg.wait_for_timeout(400)
     ok("pilotage : 4 chiffres clés", pg.locator(".sp-chiffre").count() == 4)
     ok("pilotage : kanban des phases (6 colonnes)", pg.locator(".sp-colonne").count() == 6, pg.locator(".sp-colonne").count())
@@ -351,10 +351,10 @@ with sync_playwright() as p:
     pg2.route("**/donnees-fictives/exemple.json", lambda r: r.fulfill(
         status=200, content_type="application/json",
         body=json.dumps({t: [] for t in ["Structures", "Personnes", "Projets", "Actions", "Journal", "Documents"]})))
-    pg2.goto(BASE + "/suivi-projets/", wait_until="networkidle")
+    pg2.goto(BASE + "/", wait_until="networkidle")
     pg2.wait_for_timeout(300)
     ok("base vide : message adapté", pg2.locator("text=Aucun projet déclaré pour l'instant").count() == 1)
-    pg2.goto(BASE + "/suivi-projets/#/pilotage")
+    pg2.goto(BASE + "/#/pilotage")
     pg2.wait_for_timeout(300)
     ok("base vide : vue d'ensemble sans erreur", pg2.locator("text=Aucun projet déclaré pour l'instant").count() == 1)
     pg2.close()
@@ -367,7 +367,7 @@ with sync_playwright() as p:
     pg3.route("https://docs.getgrist.com/grist-plugin-api.js",
               lambda r: r.fulfill(status=200, content_type="application/javascript", body=STUB_GRIST))
     hote = ("<!DOCTYPE html><html><body style='margin:0'><script>window.__TABLES__=%s;window.__REFUS__=['Projets:2'];</script>"
-            "<iframe id='w' src='/suivi-projets/' style='width:1260px;height:880px;border:0'></iframe></body></html>") % json.dumps(donnees)
+            "<iframe id='w' src='/' style='width:1260px;height:880px;border:0'></iframe></body></html>") % json.dumps(donnees)
     pg3.route(BASE + "/hote.html", lambda r: r.fulfill(status=200, content_type="text/html", body=hote))
     pg3.goto(BASE + "/hote.html")
     pg3.wait_for_timeout(1500)
@@ -376,7 +376,7 @@ with sync_playwright() as p:
     ok("grist : pas de bandeau démo", fr.locator("#sp-demo").is_hidden())
     ok("grist : cartes chargées depuis fetchTable", fr.locator(".fr-card").count() >= 3, fr.locator(".fr-card").count())
     # écriture autorisée : déplacement d'une action
-    frame = pg3.frame(url=lambda u: u.endswith("/suivi-projets/") or "/suivi-projets/#" in u)
+    frame = pg3.frame(url=lambda u: u == BASE + "/" or u.startswith(BASE + "/#"))
     frame.evaluate("location.hash = '#/projet/1'")
     pg3.wait_for_timeout(300)
     fr.locator("label[for='o-plan']").click()
@@ -414,7 +414,7 @@ with sync_playwright() as p:
         page.route("https://docs.getgrist.com/grist-plugin-api.js",
                    lambda r: r.fulfill(status=200, content_type="application/javascript", body=STUB_GRIST))
         h = ("<!DOCTYPE html><html><body style='margin:0'><script>window.__TABLES__=%s;window.__REFUS__=%s;window.__MOI__=%s;</script>"
-             "<iframe id='w' src='/suivi-projets/' style='width:1260px;height:880px;border:0'></iframe></body></html>") % (
+             "<iframe id='w' src='/' style='width:1260px;height:880px;border:0'></iframe></body></html>") % (
             json.dumps(tables), json.dumps(refus), json.dumps(moi))
         page.route(BASE + "/hote-" + nom + ".html", lambda r: r.fulfill(status=200, content_type="text/html", body=h))
         page.goto(BASE + "/hote-" + nom + ".html")
@@ -480,7 +480,7 @@ with sync_playwright() as p:
     pg6, fr6 = ouvrir_grist("lecteur", t6, ["Comptes"], "lecteur@exemple.fr")
     ok("lecteur : pas de redirection", fr6.locator("h1:has-text('Banque des projets')").count() == 1)
     ok("lecteur : pas de lien « Mon profil »", fr6.locator(".sp-nav__profil").count() == 0)
-    pg6.frame(url=lambda u: "/suivi-projets/" in u).evaluate("location.hash = '#/nouveau'")
+    pg6.frame(url=lambda u: u == BASE + "/" or u.startswith(BASE + "/#")).evaluate("location.hash = '#/nouveau'")
     pg6.wait_for_timeout(300)
     ok("lecteur : pas d'ajout de personne", fr6.locator("button[data-action='ouvrir-ajout']").count() == 0)
     pg6.close()

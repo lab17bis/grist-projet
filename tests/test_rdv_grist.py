@@ -86,7 +86,7 @@ with sync_playwright() as p:
         page.on("pageerror", lambda e: err.append(nom + " pageerror: %s" % e))
         page.route("https://docs.getgrist.com/grist-plugin-api.js", lambda r: r.fulfill(status=200, content_type="application/javascript", body=STUB))
         h = ("<!DOCTYPE html><html><body style='margin:0'><script>window.__TABLES__=%s;window.__COLS__=%s;</script>"
-             "<iframe id='w' src='/suivi-projets/' style='width:1260px;height:980px;border:0'></iframe></body></html>") % (json.dumps(tables), json.dumps(colonnes))
+             "<iframe id='w' src='/' style='width:1260px;height:980px;border:0'></iframe></body></html>") % (json.dumps(tables), json.dumps(colonnes))
         page.route(BASE + "/hote-" + nom + ".html", lambda r: r.fulfill(status=200, content_type="text/html", body=h))
         page.goto(BASE + "/hote-" + nom + ".html")
         page.wait_for_timeout(1500)
@@ -101,7 +101,7 @@ with sync_playwright() as p:
     t = copy.deepcopy(donnees); t["Reunions"] = []
     c = copy.deepcopy(base_cols); c["Reunions"] = copy.deepcopy(reunion_base)
     pg, fr = ouvrir("a", t, c)
-    frame = pg.frame(url=lambda u: "/suivi-projets/" in u)
+    frame = pg.frame(url=lambda u: u == BASE + "/" or u.startswith(BASE + "/#"))
     frame.evaluate("location.hash = '#/projet/1'"); pg.wait_for_timeout(300)
     ok("A : pas d'onglet Rendez-vous avant branchement", fr.locator("label[for=o-rendezvous]").count() == 0)
     fr.locator("label.fr-label", has_text="Réglages").first.click()
@@ -148,7 +148,7 @@ with sync_playwright() as p:
     c["Reunions"] = copy.deepcopy(reunion_base) + [{"colId": "Projet", "type": "Ref:Projets"}, {"colId": "Notes", "type": "Text"}]
     c["Points"] = [{"colId": "Reunion", "type": "Ref:Reunions"}]; c["Decisions"] = [{"colId": "Reunion", "type": "Ref:Reunions"}]
     pg, fr = ouvrir("c", t, c)
-    frame = pg.frame(url=lambda u: "/suivi-projets/" in u)
+    frame = pg.frame(url=lambda u: u == BASE + "/" or u.startswith(BASE + "/#"))
     frame.evaluate("location.hash = '#/projet/1'"); pg.wait_for_timeout(300)
     ok("C : onglet déjà actif, une réunion du projet", "Rendez-vous (1)" in fr.locator(".sp-onglets").inner_text())
     fr.locator("label[for=o-rendezvous]").click()

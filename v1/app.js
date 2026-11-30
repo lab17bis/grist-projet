@@ -195,7 +195,7 @@
 
   function chargerDemo() {
     appliquerReglages({ domaineCourriel: 'exemple.fr', page: { titre: 'Suivi des projets', sousTitre: 'Démonstration' } });
-    return fetch('../donnees-fictives/exemple.json')
+    return fetch('donnees-fictives/exemple.json')
       .then(function (r) { return r.json(); })
       .then(function (json) {
         var champsDate = ['Echeance', 'Debut', 'Fin', 'Date_debut', 'Date'];
@@ -566,7 +566,7 @@
   // ---------------------------------------------------------------------------
   // Installation dans un document vide : tables, formules et règles d'accès
   // ---------------------------------------------------------------------------
-  // Le schéma (suivi-projets/schema.json) est celui du modèle : tables, colonnes, formules,
+  // Le schéma (schema.json) est celui du modèle : tables, colonnes, formules,
   // et règles d'accès qui protègent les projets « Restreint ».
 
   // Sans métadonnées lisibles, on suppose l'outil installé (rien n'est proposé à tort).
@@ -668,7 +668,7 @@
     }).then(function () {
       // 4. Exemple fictif (avant les règles d'accès, qui rechargent le document).
       if (!exemple) return null;
-      return fetch('../donnees-fictives/exemple.json').then(function (r) { return r.json(); }).then(function (ex) {
+      return fetch('donnees-fictives/exemple.json').then(function (r) { return r.json(); }).then(function (ex) {
         var a = [];
         Object.keys(sch.tables).forEach(function (t) {
           var lignes = ex[t]; if (!lignes || !lignes.length) return;
