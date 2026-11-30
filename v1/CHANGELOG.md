@@ -2,6 +2,9 @@
 
 Les adresses `/v1/` ne changent pas : chaque version ajoute ou corrige, sans retirer ce qui existe.
 
+## 2026-11-30 (page d'usage)
+- Correction : en page d'usage, tous les boutons étaient sans effet (déclarer un projet, modifier un projet…). Les clics sont maintenant écoutés sur tout le document, car l'outil sort de la coque des réglages. Dans l'éditeur, rien ne changeait.
+
 ## 2026-11-30 (adresse)
 - L'outil est désormais directement à l'adresse `https://lab17bis.github.io/grist-projet/v1/`, comme les autres widgets `grist-*`. Le dossier `suivi-projets/` et la page de renvoi disparaissent : l'ancienne adresse `…/v1/suivi-projets/` ne répond plus (l'outil était encore en développement). Dans un document Grist déjà branché dessus, remplacer l'adresse du widget par la nouvelle.
 
