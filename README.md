@@ -89,7 +89,7 @@ Le sous-onglet *Général* regroupe :
 
 **Colonne supprimée à la main.** Le widget n'envoie que les champs dont la colonne existe : supprimer une colonne dans Grist ne bloque plus l'enregistrement d'un projet.
 
-Les réglages sont enregistrés en JSON dans la **description de la colonne `Config_suivi`** de la table `Projets`. Ne supprimez pas cette colonne.
+Les réglages sont enregistrés en JSON dans la **description de la colonne `Config_suivi`** de la table `Projets`. Ne supprimez pas cette colonne. Son nom vient de l'ancien nom de l'outil (suivi de projets) : il est gardé tel quel pour ne pas casser les documents déjà installés.
 
 ## Le reprendre et l'adapter
 
@@ -137,10 +137,13 @@ Plusieurs outils de la même famille peuvent travailler dans un même document G
 - **Une seule table `Structures`** pour les équipes, services ou établissements : `Nom`, `Sigle`, `Type`, `Parent` (structure de rattachement).
 - **Une seule table `Reunions`**, celle de grist-reunion. Un outil de suivi de projets s'y branche en ajoutant deux colonnes facultatives : `Projet` (référence à `Projets`) et `Notes`. Les réunions rattachées à un projet sont alors les mêmes dans les deux outils.
 - **Aucun outil ne supprime ni ne renomme** une table ou une colonne qu'il n'a pas créée.
+- **Seul ou relié** : chaque outil fonctionne seul. Quand les tables d'un autre outil sont présentes dans le document, il propose des liens facultatifs (colonnes `…_fiche` calculées par Grist, passerelles d'un outil à l'autre) ; rien n'est ajouté sans un clic d'un propriétaire, et retirer un lien ne perd aucune donnée.
 - **Les autres tables portent des noms propres à chaque outil**, pour éviter les collisions (par exemple `Actions` pour grist-projet, `Actions_reunion` pour grist-reunion). Les réglages sont rangés dans la description d'une colonne technique propre à l'outil (`Config_…`).
 - **Identifier la personne connectée** : un widget ne connaît pas l'adresse de la personne connectée. Les colonnes « créé par » utilisent une formule `user.Email` calculée à la création. Seul un outil qui doit relier la personne connectée à sa fiche crée la table `Comptes`.
 
 Ce que fait cet outil : Il crée `Personnes`, `Structures` et `Comptes` si elles manquent. Si `Personnes` ou `Structures` existent déjà, il les reprend et leur ajoute seulement ses colonnes (`Role`, `Email_saisi`…). Si `Email` est une colonne saisie et non une formule, il la garde telle quelle. Une personne ajoutée depuis le formulaire projet reçoit alors son adresse dans `Email`, comme dans l'annuaire. Il ne crée jamais la table `Reunions` : s'il la trouve (créée par grist-reunion), Réglages > Rendez-vous propose d'y ajouter les colonnes `Projet` et `Notes`, puis la fiche d'un projet gagne un onglet « Rendez-vous » (objet, date, heure, participants, notes ; ajout, modification, suppression). Supprimer un rendez-vous supprime aussi, s'ils existent, l'ordre du jour, les décisions et les actions de cette réunion.
+
+**Passerelles** (facultatives) : dans l'onglet *Rendez-vous*, les décisions et les actions prises dans l'outil Réunions s'affichent sous chaque réunion rattachée au projet, sans être recopiées. Une action de réunion reportée dans le plan d'action (depuis grist-reunion) y porte la mention de la réunion. Une proposition retenue dans grist-consultation peut créer un projet : l'origine « Idée issue d'une consultation » est proposée par défaut.
 
 ## Espaces clés en main
 

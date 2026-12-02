@@ -144,7 +144,9 @@ with sync_playwright() as p:
     t["Reunions"] = [{"id": 7, "Projet": 1, "Titre": "Revue", "Date": 1795000000, "Notes": ""}, {"id": 8, "Projet": 2, "Titre": "Autre", "Date": 1795000000}]
     t["Points"] = [{"id": 1, "Reunion": 7, "Titre": "Point A"}, {"id": 2, "Reunion": 8, "Titre": "Point B"}]
     t["Decisions"] = [{"id": 1, "Reunion": 7, "Texte": "Décision"}]
+    t["Actions_reunion"] = [{"id": 1, "Reunion": 7, "Intitule": "Relancer le partenaire", "Responsable": "Lou Petit", "Etat": "À faire"}]
     c = copy.deepcopy(base_cols)
+    c["Actions_reunion"] = [{"colId": "Reunion", "type": "Ref:Reunions"}, {"colId": "Intitule", "type": "Text"}, {"colId": "Responsable", "type": "Text"}, {"colId": "Etat", "type": "Choice"}]
     c["Reunions"] = copy.deepcopy(reunion_base) + [{"colId": "Projet", "type": "Ref:Projets"}, {"colId": "Notes", "type": "Text"}]
     c["Points"] = [{"colId": "Reunion", "type": "Ref:Reunions"}]; c["Decisions"] = [{"colId": "Reunion", "type": "Ref:Reunions"}]
     pg, fr = ouvrir("c", t, c)
@@ -152,6 +154,8 @@ with sync_playwright() as p:
     frame.evaluate("location.hash = '#/projet/1'"); pg.wait_for_timeout(300)
     ok("C : onglet déjà actif, une réunion du projet", "Rendez-vous (1)" in fr.locator(".sp-onglets").inner_text())
     fr.locator("label[for=o-rendezvous]").click()
+    x = fr.locator("body").inner_text()
+    ok("C : décisions et actions de la réunion affichées dans le rendez-vous, sans recopie", "Décisions de la réunion" in x and "Décision" in x and "Relancer le partenaire" in x)
     fr.locator("[data-action=demander-suppression]").first.click()
     fr.locator("[data-action=supprimer]").click(); pg.wait_for_timeout(700)
     acts = pg.evaluate("window.__ACTIONS__ || []")

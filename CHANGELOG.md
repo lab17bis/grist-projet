@@ -2,6 +2,10 @@
 
 Les adresses `/v1/` ne changent pas : chaque version ajoute ou corrige, sans retirer ce qui existe.
 
+## 2026-12-02 (passerelles entre outils)
+- Onglet Rendez-vous : les décisions et actions prises dans l'outil Réunions s'affichent sous chaque réunion rattachée, sans recopie (tables `Decisions` et `Actions_reunion` lues si elles existent).
+- Nouvelle origine par défaut : « Idée issue d'une consultation » (utilisée par le bouton « Lancer un projet » de grist-consultation). Les documents existants gardent leur liste.
+
 ## 2026-11-30 (page d'usage)
 - Correction : en page d'usage, tous les boutons étaient sans effet (déclarer un projet, modifier un projet…). Les clics sont maintenant écoutés sur tout le document, car l'outil sort de la coque des réglages. Dans l'éditeur, rien ne changeait.
 

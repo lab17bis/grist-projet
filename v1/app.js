@@ -18,7 +18,7 @@
   var PHASES = ['Idée', 'Cadrage', 'Construction', 'Expérimentation', 'Déploiement', 'Bilan', 'Clos'];
   var ETATS = ['En cours', 'En pause', 'Bloqué', 'Terminé', 'Abandonné'];
   var ORIGINES = ['Initiative de la structure', 'Commande de la hiérarchie', "Feuille de route de l'organisation",
-    'Plan ou réforme nationale', 'Appel à projets', "Demande d'un partenaire", 'Autre'];
+    'Plan ou réforme nationale', 'Appel à projets', "Demande d'un partenaire", "Idée issue d'une consultation", 'Autre'];
   var THEMATIQUES = ['Organisation', 'Ressources humaines', 'Formation', 'Qualité de vie au travail', 'Numérique',
     'Données', 'Communication', 'Pilotage', 'Moyens et finances', 'Immobilier', "Relation à l'usager", 'Inclusion',
     'Transformation', 'Partenariats', 'Sécurité', 'Transition écologique', 'Autre'];
@@ -70,7 +70,9 @@
   }
   var TABLES = ['Structures', 'Personnes', 'Comptes', 'Parametres', 'Projets', 'Actions', 'Journal', 'Documents'];
   // Reunions est la table de l'outil Réunions (grist-reunion), partagée : lue si elle existe, jamais créée ici.
-  var TABLES_LUES = TABLES.concat(['Reunions']);
+  // Decisions et Actions_reunion (grist-reunion) sont lues si elles existent : les décisions et actions des réunions
+  // rattachées à un projet s'affichent dans sa fiche, sans être recopiées.
+  var TABLES_LUES = TABLES.concat(['Reunions', 'Decisions', 'Actions_reunion']);
 
   // ---------------------------------------------------------------------------
   // État de l'application
@@ -1911,6 +1913,19 @@
       '<div class="fr-input-group"><label class="fr-label" for="' + cle + '-notes">Notes<span class="fr-hint-text">Ce qui a été dit, décidé, à retenir.</span></label><textarea class="fr-input" rows="4" id="' + cle + '-notes" ' + a('Notes') + '>' + esc(b.Notes || '') + '</textarea></div>' +
       '<div class="sp-actions-ligne"><button class="fr-btn" type="submit">' + bouton + '</button>' + (annuler ? '<button class="fr-btn fr-btn--tertiary" type="button" data-action="annuler-edition-rdv">Annuler</button>' : '') + '</div></form>';
   }
+  // Décisions et actions prises dans l'outil Réunions pour ce rendez-vous (tables Decisions et Actions_reunion, facultatives).
+  function suitesReunion(r) {
+    var dec = (data.Decisions || []).filter(function (d) { return num(d.Reunion) === r.id && String(d.Texte || '').trim(); });
+    var act = (data.Actions_reunion || []).filter(function (a) { return num(a.Reunion) === r.id && String(a.Intitule || '').trim(); });
+    if (!dec.length && !act.length) return '';
+    var h = '<div class="fr-text--sm fr-mb-1v">';
+    if (dec.length) h += '<p class="fr-mb-0"><strong>Décisions de la réunion</strong></p><ul class="fr-mb-1v">' + dec.map(function (d) { return '<li>' + esc(d.Texte) + '</li>'; }).join('') + '</ul>';
+    if (act.length) h += '<p class="fr-mb-0"><strong>Actions décidées</strong></p><ul class="fr-mb-1v">' + act.map(function (a) {
+      var auPlan = a.Action_projet && idx.Actions && idx.Actions[num(a.Action_projet)];
+      return '<li>' + esc(a.Intitule) + (a.Responsable ? ' · ' + esc(a.Responsable) : '') + (a.Etat ? ' · ' + esc(a.Etat) : '') + (auPlan ? ' ' + badge('Au plan d\'action', 'info') : '') + '</li>';
+    }).join('') + '</ul>';
+    return h + '</div>';
+  }
   function ongletRendezVous(p, rdvs) {
     var b = brouillon('rdv-' + p.id);
     var html = formulaireRdv('rdv-' + p.id, b, 'data-form="rdv" data-projet="' + p.id + '"', 'Ajouter le rendez-vous', false);
@@ -1927,7 +1942,7 @@
       html += '<li><p class="sp-journal__meta">' + (r.Date && r.Date > aujourdhui ? badge('À venir', 'info') + ' ' : '') + esc(dateTexte(r.Date)) + (r.Heure ? ' à ' + esc(r.Heure) : '') +
         (r.Participants ? ' · ' + esc(r.Participants) : '') + '</p>' +
         '<p class="fr-mb-1v"><strong>' + esc(r.Titre || 'Rendez-vous sans objet') + '</strong></p>' +
-        (r.Notes ? '<p class="sp-texte fr-mb-1v">' + esc(r.Notes) + '</p>' : '') +
+        (r.Notes ? '<p class="sp-texte fr-mb-1v">' + esc(r.Notes) + '</p>' : '') + suitesReunion(r) +
         '<span class="sp-actions-ligne"><button type="button" class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline fr-icon-edit-line" data-action="editer-rdv" data-id="' + r.id + '">Modifier</button>' +
         boutonSuppression('Reunions', r.id) + '</span></li>';
     });
