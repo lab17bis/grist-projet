@@ -2,6 +2,9 @@
 
 Les adresses `/v1/` ne changent pas : chaque version ajoute ou corrige, sans retirer ce qui existe.
 
+## 2026-12-03 (statistiques de visite)
+- Onglet *Statistiques* dans l'éditeur : visites des pages du document (pages publiques et vues dans Grist) par jour ou par mois, par heure et par page. Compteur commun à tous les widgets (`commun/visites.js`) : une table `Visites` et un formulaire publié (droit d'ajout seul), créés d'un clic ; rien qui identifie une personne (ni adresse, ni cookie) ; robots déclarés, navigateurs pilotés et pages restées moins de 3 secondes sans action non comptés. Facultatif : sans mise en route, rien ne change.
+
 ## 2026-12-02 (passerelles entre outils)
 - Onglet Rendez-vous : les décisions et actions prises dans l'outil Réunions s'affichent sous chaque réunion rattachée, sans recopie (tables `Decisions` et `Actions_reunion` lues si elles existent).
 - Nouvelle origine par défaut : « Idée issue d'une consultation » (utilisée par le bouton « Lancer un projet » de grist-consultation). Les documents existants gardent leur liste.
