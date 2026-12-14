@@ -2640,7 +2640,8 @@
       // Droits de contribution d'une action : désormais selon son volet. Remplacé seulement si la formule est
       // encore celle d'origine (une formule modifiée à la main est gardée).
       var contrib = colonneDoc('Actions', 'Contributeurs'), nouvelleContrib = (sch.tables.Actions || []).filter(function (c) { return c.id === 'Contributeurs'; })[0];
-      if (contrib && nouvelleContrib && String(contrib.formula || '').trim() === 'list($Projet.Contributeurs)') a.push(['ModifyColumn', 'Actions', 'Contributeurs', { formula: nouvelleContrib.formula, label: nouvelleContrib.label }]);
+      // Formule seulement : changer le libellé ferait renommer la colonne par Grist (colonne liée à son libellé).
+      if (contrib && nouvelleContrib && String(contrib.formula || '').trim() === 'list($Projet.Contributeurs)') a.push(['ModifyColumn', 'Actions', 'Contributeurs', { formula: nouvelleContrib.formula }]);
       // Visibilité : ajoute « Fiche seule » à la liste de choix si elle est encore celle d'origine.
       var vis = colonneDoc('Projets', 'Visibilite'), choixVis = [];
       try { choixVis = JSON.parse((vis && vis.widgetOptions) || '{}').choices || []; } catch (e) { choixVis = []; }

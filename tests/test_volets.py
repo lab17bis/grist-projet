@@ -27,6 +27,7 @@ def ancien_document():
             c[x['id']] = d
         tables[t] = {'colonnes': c, 'lignes': []}
     tables['Actions']['colonnes']['Contributeurs']['formula'] = 'list($Projet.Contributeurs)'
+    tables['Actions']['colonnes']['Contributeurs']['label'] = 'Droits de contribution (calculé)'
     tables['Projets']['colonnes']['Visibilite']['widgetOptions'] = json.dumps({'choices': ['Ouvert', 'Restreint']})
     tables['Projets']['lignes'] = [{'id': 1, 'Titre': 'Projet A', 'Phase': 'Cadrage', 'Etat': 'En cours', 'Visibilite': 'Ouvert'}]
     tables['Actions']['lignes'] = [{'id': 1, 'Projet': 1, 'Intitule': 'Action 1', 'Etat': 'À faire', 'Type': 'Action'}]
@@ -110,7 +111,7 @@ with sync_playwright() as p:
     d, a = M['tables'], M['acl']
     verifier('table Volets créée avec ses colonnes et formules', 'Volets' in d and all(c in d['Volets']['colonnes'] for c in ['Projet', 'Nom', 'Responsables', 'Membres', 'Ecriture_reservee', 'Acces', 'Lecteurs', 'Equipe_volet']))
     verifier('Actions.Volet ajoutée, données gardées', 'Volet' in d['Actions']['colonnes'] and d['Actions']['lignes'][0]['Intitule'] == 'Action 1')
-    verifier('droits des actions : selon le volet', 'Ecriture_reservee' in d['Actions']['colonnes']['Contributeurs']['formula'])
+    verifier('droits des actions : selon le volet, colonne non renommée', 'Contributeurs' in d['Actions']['colonnes'] and 'Ecriture_reservee' in d['Actions']['colonnes']['Contributeurs']['formula'])
     verifier('visibilité : « Fiche seule » ajoutée aux choix', 'Fiche seule' in json.loads(d['Projets']['colonnes']['Visibilite']['widgetOptions'])['choices'])
     rv = [r for r in a['res'] if r['tableId'] == 'Volets']
     regv = [r for r in a['regles'] if any(x['id'] == r['resource'] for x in rv)]

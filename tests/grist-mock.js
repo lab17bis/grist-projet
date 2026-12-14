@@ -79,7 +79,13 @@
               a[2].forEach(function (c) { doc[t].colonnes[c.id] = { type: c.type, isFormula: c.isFormula, formula: c.formula, widgetOptions: c.widgetOptions, label: c.label }; });
               ret.push(null); break;
             case 'AddColumn': doc[t].colonnes[a[2]] = Object.assign({ type: 'Any' }, a[3]); ret.push(null); break;
-            case 'ModifyColumn': Object.assign(doc[t].colonnes[a[2]], a[3]); ret.push(null); break;
+            case 'ModifyColumn':
+              // Comme Grist : changer le libellé d'une colonne liée à son libellé la renomme.
+              if (a[3].label !== undefined && !a[3].untieColIdFromLabel && a[3].label !== (doc[t].colonnes[a[2]].label || a[2])) {
+                var nid = String(a[3].label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+/, '');
+                doc[t].colonnes[nid] = Object.assign(doc[t].colonnes[a[2]], a[3]); delete doc[t].colonnes[a[2]];
+              } else Object.assign(doc[t].colonnes[a[2]], a[3]);
+              ret.push(null); break;
             case 'SetDisplayFormula': ret.push(null); break;
             case 'AddRecord':
               if (t === '_grist_ACLRules' && M.acl) {
