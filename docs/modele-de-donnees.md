@@ -12,13 +12,14 @@ Le widget s'appuie sur un document Grist qui contient les tables suivantes.
 | `Actions` | Plan d'action du projet : intitulé, type (`Action` ou `Jalon`), action parente (`Parent`, pour les sous-actions), responsable, début, fin, état, dépendances (`Depend_de`), notes. `Bloquee` est calculée : vraie tant qu'une dépendance n'est pas faite. Sert à la liste, au kanban et à la chronologie. |
 | `Journal` | Commentaires datés laissés au fil du projet. |
 | `Documents` | Liens vers les documents du projet (Nextcloud, Docs). |
+| `Volets` | Volets (axes, dimensions) d'un projet : nom, description, responsables, membres, `Ecriture_reservee`. Une action se rattache à un volet par `Actions.Volet`. |
 
 ## Valeurs de référence
 
 - Valeurs par défaut, modifiables dans l'écran *Réglages du suivi* du widget.
 - **Phase** : Idée, Cadrage, Construction, Expérimentation, Déploiement, Bilan, Clos.
 - **État** : En cours, En pause, Bloqué, Terminé, Abandonné.
-- **Visibilité** : Ouvert (visible par tout l'espace, par défaut) ou Restreint.
+- **Visibilité** : Ouvert (visible par tout l'espace, par défaut), Fiche seule (fiche visible par tout l'espace, plan d'action, volets, journal et documents réservés) ou Restreint.
 
 ## Droits (appliqués dans Grist, pas dans le widget)
 
@@ -41,6 +42,8 @@ Le widget s'appuie sur un document Grist qui contient les tables suivantes.
 - La page Grist « Profils à vérifier » liste les profils sans email, en double, hors du domaine réglé (Parametres › Domaine_courriel) ou jamais connectés depuis 30 jours.
 - Les règles d'accès comparent les emails en minuscules des deux côtés (`user.Email.lower()`).
 
-Un projet **restreint** n'est visible que par ses porteurs, son équipe, la personne qui a confié la mission et les administrateurs.
+Un projet **restreint** n'est visible que par ses porteurs, son équipe, la personne qui a confié la mission et les administrateurs. Un projet en **fiche seule** est visible par tous, mais son plan d'action, ses volets, son journal et ses documents ne le sont que par ces personnes.
+
+Les actions d'un volet à **écriture réservée** ne sont modifiables que par les porteurs, les responsables et les membres du volet (colonne calculée `Actions.Contributeurs`) ; elles restent lisibles comme les autres.
 
 Le widget ne doit jamais contourner ces règles : il agit avec les droits de la personne connectée.

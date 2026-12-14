@@ -280,6 +280,7 @@
     "widgetOptions": {
      "choices": [
       "Ouvert",
+      "Fiche seule",
       "Restreint"
      ]
     }
@@ -406,6 +407,12 @@
     "visibleCol": "Intitule"
    },
    {
+    "id": "Volet",
+    "type": "Ref:Volets",
+    "label": "Volet",
+    "visibleCol": "Nom"
+   },
+   {
     "id": "Responsable",
     "type": "Ref:Personnes",
     "visibleCol": "Nom"
@@ -498,8 +505,8 @@
     "id": "Contributeurs",
     "type": "ChoiceList",
     "isFormula": true,
-    "formula": "list($Projet.Contributeurs)",
-    "label": "Droits de contribution (calculé)"
+    "formula": "v = $Volet\nif v and v.Ecriture_reservee:\n  return list($Projet.Acces) + list(v.Equipe_volet)\nreturn list($Projet.Contributeurs)",
+    "label": "Droits de contribution (calculé, selon le volet)"
    },
    {
     "id": "Admins",
@@ -698,6 +705,93 @@
     "id": "Valeur",
     "type": "Text"
    }
+  ],
+  "Volets": [
+   {
+    "id": "Projet",
+    "type": "Ref:Projets",
+    "visibleCol": "Titre"
+   },
+   {
+    "id": "Nom",
+    "type": "Text",
+    "label": "Nom du volet"
+   },
+   {
+    "id": "Description",
+    "type": "Text",
+    "label": "Description"
+   },
+   {
+    "id": "Responsables",
+    "type": "RefList:Personnes",
+    "label": "Responsables du volet",
+    "visibleCol": "Nom"
+   },
+   {
+    "id": "Membres",
+    "type": "RefList:Personnes",
+    "label": "Membres du volet",
+    "visibleCol": "Nom"
+   },
+   {
+    "id": "Ecriture_reservee",
+    "type": "Bool",
+    "label": "Actions modifiables par les seuls membres du volet"
+   },
+   {
+    "id": "Ordre",
+    "type": "Numeric",
+    "label": "Ordre"
+   },
+   {
+    "id": "Cree_par",
+    "type": "Text",
+    "formula": "(user.Email or \"\").strip().lower()",
+    "label": "Créé par"
+   },
+   {
+    "id": "Acces",
+    "type": "ChoiceList",
+    "isFormula": true,
+    "formula": "list($Projet.Acces)",
+    "label": "Droits d'édition (calculé)"
+   },
+   {
+    "id": "Lecteurs",
+    "type": "ChoiceList",
+    "isFormula": true,
+    "formula": "list($Projet.Lecteurs)",
+    "label": "Droits de lecture (calculé)"
+   },
+   {
+    "id": "Visibilite",
+    "type": "Text",
+    "isFormula": true,
+    "formula": "$Projet.Visibilite",
+    "label": "Visibilité (du projet)"
+   },
+   {
+    "id": "Admins",
+    "type": "ChoiceList",
+    "isFormula": true,
+    "formula": "list($Projet.Admins)",
+    "label": "Rôle Administration (calculé)"
+   },
+   {
+    "id": "Contributeurs",
+    "type": "ChoiceList",
+    "isFormula": true,
+    "formula": "[p.Email for p in $Responsables if p.Email]",
+    "label": "Responsables du volet (calculé)"
+   },
+   {
+    "id": "Equipe_volet",
+    "type": "ChoiceList",
+    "isFormula": true,
+    "formula": "[p.Email for p in list($Responsables) + list($Membres) if p.Email]",
+    "label": "Membres et responsables (calculé)"
+   }
   ]
  },
  "acl": {
@@ -786,6 +880,16 @@
     "id": 19,
     "tableId": "Parametres",
     "colIds": "*"
+   },
+   {
+    "id": 20,
+    "tableId": "Volets",
+    "colIds": "*"
+   },
+   {
+    "id": 21,
+    "tableId": "Volets",
+    "colIds": "Acces,Lecteurs,Cree_par,Contributeurs,Admins,Equipe_volet"
    }
   ],
   "rules": [
@@ -1419,6 +1523,107 @@
     "memo": "Adresses des personnes : jamais lisibles sans compte (document public)",
     "userAttributes": "",
     "avant": true
+   },
+   {
+    "resource": 21,
+    "aclFormula": "user.Access not in [OWNER]",
+    "permissionsText": "-R",
+    "memo": "Colonnes techniques : administrateurs seulement",
+    "rulePos": 40.0
+   },
+   {
+    "resource": 20,
+    "aclFormula": "user.Access in [OWNER]",
+    "permissionsText": "+CRUDS",
+    "memo": "Administrateur : tout",
+    "rulePos": 41.0
+   },
+   {
+    "resource": 20,
+    "aclFormula": "user.Email.lower() in rec.Admins",
+    "permissionsText": "+CRUD",
+    "memo": "Rôle Administration : voit et gère tous les projets",
+    "rulePos": 41.5
+   },
+   {
+    "resource": 20,
+    "aclFormula": "not user.IsLoggedIn",
+    "permissionsText": "-R",
+    "memo": "Volets des projets : jamais lisibles sans compte (document public)",
+    "rulePos": 41.7
+   },
+   {
+    "resource": 20,
+    "aclFormula": "user.Access in [EDITOR] and newRec.Projet != rec.Projet",
+    "permissionsText": "-U",
+    "memo": "Un volet ne change pas de projet",
+    "rulePos": 41.8
+   },
+   {
+    "resource": 20,
+    "aclFormula": "user.Access in [EDITOR] and user.Email.lower() in rec.Acces",
+    "permissionsText": "+CRUD",
+    "memo": "Co-porteurs : gèrent les volets de leur projet",
+    "rulePos": 42.0
+   },
+   {
+    "resource": 20,
+    "aclFormula": "rec.Visibilite == \"Restreint\" and user.Email.lower() not in rec.Lecteurs",
+    "permissionsText": "-CRUDS",
+    "memo": "Projet restreint : invisible",
+    "rulePos": 43.0
+   },
+   {
+    "resource": 20,
+    "aclFormula": "rec.Visibilite == \"Fiche seule\" and user.Email.lower() not in rec.Lecteurs",
+    "permissionsText": "-CRUDS",
+    "memo": "Projet en fiche seule : volets réservés à l’équipe",
+    "rulePos": 43.5
+   },
+   {
+    "resource": 20,
+    "aclFormula": "user.Access in [EDITOR] and user.Email.lower() in rec.Contributeurs",
+    "permissionsText": "+RU",
+    "memo": "Responsables du volet : le mettent à jour",
+    "rulePos": 44.0
+   },
+   {
+    "resource": 20,
+    "aclFormula": "user.Access in [EDITOR, VIEWER]",
+    "permissionsText": "+R",
+    "memo": "Consultation",
+    "rulePos": 45.0
+   },
+   {
+    "resource": 20,
+    "aclFormula": "True",
+    "permissionsText": "-CRUDS",
+    "memo": "Par défaut : rien",
+    "rulePos": 46.0
+   },
+   {
+    "resource": 5,
+    "aclFormula": "rec.Visibilite == \"Fiche seule\" and user.Email.lower() not in rec.Lecteurs",
+    "permissionsText": "-CRUDS",
+    "memo": "Projet en fiche seule : plan d’action réservé à l’équipe",
+    "rulePos": 14.1,
+    "apres": "Projet restreint : invisible"
+   },
+   {
+    "resource": 7,
+    "aclFormula": "rec.Visibilite == \"Fiche seule\" and user.Email.lower() not in rec.Lecteurs",
+    "permissionsText": "-CRUDS",
+    "memo": "Projet en fiche seule : journal réservé à l’équipe",
+    "rulePos": 19.1,
+    "apres": "Projet restreint : invisible"
+   },
+   {
+    "resource": 9,
+    "aclFormula": "rec.Visibilite == \"Fiche seule\" and user.Email.lower() not in rec.Lecteurs",
+    "permissionsText": "-CRUDS",
+    "memo": "Projet en fiche seule : documents réservés à l’équipe",
+    "rulePos": 24.1,
+    "apres": "Projet restreint : invisible"
    }
   ]
  }

@@ -362,3 +362,32 @@ body {
 .sp-pil-sommaire { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 1.5rem 0 .5rem; }
 .sp-pil-titre { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border-default-grey); scroll-margin-top: 5rem; }
 .sp-pil-titre + .sp-defile, .sp-pil-titre + .sp-vide, .sp-pil-titre + p { margin-top: 1rem; }
+
+/* Volets du projet */
+.sp-volets { margin: 0 0 1.5rem; }
+.sp-volets__entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }
+.sp-volets__liste { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .75rem; }
+.sp-volet { border: 1px solid var(--border-default-grey); border-left: 4px solid var(--border-plain-blue-france); padding: .75rem 1rem; background: var(--background-default-grey); }
+.sp-volet--edition { grid-column: 1 / -1; border-left-color: var(--border-plain-grey); }
+.sp-volet p { margin: 0 0 .5rem; }
+.sp-volet__tete { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; margin-bottom: .25rem; }
+.sp-volet__tete p { margin: 0; }
+.sp-volet__nom { font-weight: 700; }
+.sp-volet__desc { color: var(--text-default-grey); }
+.sp-volet__meta { color: var(--text-mention-grey); }
+.sp-volet__avancement { display: flex; flex-direction: column; gap: .25rem; margin-bottom: .5rem; }
+.sp-volet__avancement .sp-jauge { width: 100%; flex-basis: auto; }
+.sp-volet__reserve { margin-top: .5rem; }
+.sp-jauge { display: inline-block; flex: 0 0 6rem; width: 6rem; height: .5rem; background: var(--background-contrast-grey); border-radius: .25rem; overflow: hidden; }
+.sp-jauge > span { display: block; height: 100%; background: var(--background-action-high-blue-france); }
+.sp-synthese-volets { margin: 1rem 0 1.5rem; }
+.sp-volets__resume { list-style: none; margin: 0; padding: 0; }
+.sp-volets__resume li { display: grid; grid-template-columns: minmax(10rem, 2fr) minmax(8rem, 1.5fr) 6rem minmax(7rem, 1fr); align-items: center; gap: .75rem; padding: .5rem 0; border-bottom: 1px solid var(--border-default-grey); }
+.sp-volets__resume li > * { margin: 0; line-height: 1.4; }
+.sp-plan__groupe th { background: var(--background-alt-blue-france); font-weight: 700; text-align: left; }
+.sp-verrou { color: var(--text-mention-grey); }
+.sp-plan__modes .fr-select-group { margin: 0; min-width: 12rem; }
+@media (max-width: 32.5em) {
+  .sp-volets__resume li { grid-template-columns: 1fr; gap: .25rem; }
+}
+.sp-plan__modes { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem 2rem; }

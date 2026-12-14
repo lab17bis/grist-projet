@@ -20,7 +20,7 @@ Un document Grist devient l'**espace commun d'une équipe** (un service, une dir
 Quatre volets, visibles en tête de la fiche (cinq avec les rendez-vous) :
 
 - **Synthèse** : où en est le projet en un coup d'œil (part des actions faites, retards et attentes, prochaine échéance, dernière nouvelle du journal, prochain rendez-vous ou nombre de documents), chacun avec un lien vers son volet ; puis la présentation du projet (en bref, mission, objectifs, équipe, dates, champs personnalisés).
-- **Plan d'action** : le choix de l'affichage (*Liste*, *Kanban*, *Chronologie*) est en tête du volet, au-dessus du formulaire d'ajout.
+- **Plan d'action** : les volets du projet, puis le choix de l'affichage (*Liste*, *Kanban*, *Chronologie*) et du volet, au-dessus du formulaire d'ajout.
 - **Journal et notes** : les nouvelles datées du projet (avancement, décisions, difficultés) et les notes à garder (type « Information »).
 - **Documents**, et **Rendez-vous** quand l'outil Réunions est branché.
 
@@ -36,13 +36,23 @@ La **vue d'ensemble** commence par les chiffres clés, puis un sommaire « Aller
 - **Trois affichages** : *Liste* (arborescence, modification en place), *Kanban* (par état, glisser-déposer ou boutons) et *Chronologie* (barres et jalons dans le temps, repère du jour).
 - **Décalage en chaîne** : quand on repousse ou avance la date d'une action, l'outil propose de décaler d'autant ses sous-actions et tout ce qui en dépend. Les actions faites ne bougent pas.
 - **Rétroplanning** : depuis un jalon ou une action qui a des prérequis, l'outil remonte les dépendances et les sous-actions et calcule pour chacune la date au plus tard qui permet de tenir l'échéance, en gardant sa durée. Il signale ce qui finit trop tard, la marge des autres, et peut caler toutes les actions au plus tard en un clic. Les jalons intermédiaires gardent leur date. Le calcul se fait en jours calendaires.
-- **Pour chaque action** : responsable, dates, état, notes. L'avancement du projet est calculé sur les actions sans sous-action, hors jalons.
+- **Pour chaque action** : volet, responsable, dates, état, notes. L'avancement du projet est calculé sur les actions sans sous-action, hors jalons.
+
+### Les volets d'un projet
+
+Un projet se découpe en **volets** (axes, chantiers, dimensions), utiles quand plusieurs personnes ou sous-équipes avancent en parallèle :
+
+- Chaque volet a un nom, une description, des **responsables** et des **membres**, choisis parmi les porteurs et l'équipe du projet.
+- Les actions se rattachent à un volet ; une sous-action suit le volet de son action principale à l'affichage. La liste se range par volet, le kanban et la chronologie indiquent le volet, un filtre n'affiche qu'un volet.
+- La **Synthèse** montre qui fait quoi : chaque volet, ses responsables, son avancement et ses retards.
+- **Écriture réservée** (case à cocher par volet) : seuls les responsables et les membres du volet modifient ses actions ; les porteurs du projet gardent la main. Tout le monde continue de **voir** l'ensemble du projet. C'est une règle d'accès de Grist (colonne calculée `Actions.Contributeurs`), pas un simple affichage.
+- Les porteurs créent, modifient et suppriment les volets ; les responsables d'un volet le mettent à jour. Supprimer un volet garde ses actions, hors volet.
 
 ### Les droits
 
 - L'annuaire se construit à l'usage : une personne qui déclare un projet ou y est ajoutée rejoint l'annuaire.
 - Les droits sont appliqués par les **règles d'accès de Grist**, pas par le widget.
-- Chaque projet est **ouvert** (visible par tout l'espace : la transparence par défaut d'une équipe) ou **restreint** (visible seulement par ses porteurs, son équipe et la personne qui l'a confié).
+- Chaque projet est **ouvert** (visible par tout l'espace : la transparence par défaut d'une équipe), en **fiche seule** (la fiche est visible par tout l'espace ; le plan d'action, les volets, le journal et les documents sont réservés à ses porteurs, à son équipe, à la personne qui l'a confié et au rôle Administration) ou **restreint** (tout le projet n'est visible que par ces personnes).
 - Les porteurs (et la personne qui a déclaré le projet) le modifient ; l'équipe projet tient le plan d'action, le journal et les documents.
 - Le **rôle « Administration »**, attribué par personne dans *Réglages du suivi*, voit et gère tous les projets, y compris restreints. Seuls les propriétaires du document l'attribuent.
 - Chaque personne est reconnue par l'adresse de son compte Grist : il suffit que sa fiche de l'annuaire porte cette adresse. Sinon, elle indique son nom une seule fois.
@@ -62,9 +72,17 @@ Pour plus de clarté, rattachez ensuite la vue personnalisée à la table `Proje
 
 ## Mettre à jour un document existant
 
-Un document installé avec une version précédente continue de fonctionner. Un bandeau propose alors *Mettre à jour le document* : à faire une fois, par un propriétaire. Le widget ajoute les colonnes nouvelles (sous-actions, jalons, dépendances, notes, rôle) et les règles d'accès du rôle « Administration », sans modifier les données ni les autres règles.
+Un document installé avec une version précédente continue de fonctionner. Un bandeau propose alors *Mettre à jour le document* : à faire une fois, par un propriétaire. Le widget ajoute ce qui manque, sans modifier les données ni les autres règles :
+
+- les colonnes nouvelles (sous-actions, jalons, dépendances, notes, rôle) et les règles d'accès du rôle « Administration » ;
+- la table `Volets`, la colonne `Actions.Volet` et leurs règles d'accès ; la formule des droits `Actions.Contributeurs` passe à la version qui tient compte des volets, **seulement si elle n'a pas été modifiée à la main** ;
+- la visibilité « Fiche seule » (choix ajouté si la liste est encore celle d'origine) et ses règles, placées après la règle « Projet restreint ».
+
+Tant que la mise à jour n'est pas faite, les volets ne s'affichent pas et « Fiche seule » n'est pas proposée.
 
 ## Le régler
+
+**Usage de l'outil** (premier réglage) : *Gestion de projet* (par défaut : tout l'outil) ou *Catalogue de projets* (banque et fiches de présentation seulement, pour faire connaître des projets sans les piloter ici ; les données déjà saisies sont gardées).
 
 La barre de l'éditeur est commune à tous les widgets : nom du widget et statut d'enregistrement à gauche, onglets *Réglages*, *En-tête et pied*, *Aperçu*, *Publication* et *Statistiques* au centre, bouton *Enregistrer* à droite. *Réglages* a deux sous-onglets, *Général* et *Rôles*. Le suivi s'utilise dans l'onglet *Aperçu*, ouvert par défaut : c'est la vraie page, banque et fiches, avec les réglages en cours, même non enregistrés.
 

@@ -121,7 +121,7 @@ with sync_playwright() as p:
     pg.locator("label[for='o-plan']").click()
     pg.wait_for_timeout(200)
     ok("plan : sélecteur liste/kanban/chronologie", pg.locator("input[data-mode='plan']").count() == 3)
-    ok("plan : liste en tableau (actions, sous-actions, jalons)", pg.locator(".sp-plan tbody tr").count() == 10, pg.locator(".sp-plan tbody tr").count())
+    ok("plan : liste en tableau (actions, sous-actions, jalons)", pg.locator(".sp-plan tbody tr:not(.sp-plan__groupe)").count() == 10, pg.locator(".sp-plan tbody tr:not(.sp-plan__groupe)").count())
     ok("plan : sous-actions en retrait", pg.locator(".sp-plan__branche").count() == 5, pg.locator(".sp-plan__branche").count())
     ok("plan : jalons", pg.locator(".sp-plan .sp-losange").count() == 2)
     ok("plan : actions en attente d'une autre", pg.locator(".sp-plan .fr-badge:has-text('En attente de')").count() == 4,

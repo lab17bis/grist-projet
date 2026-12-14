@@ -157,7 +157,7 @@
    ],
    "Date_debut": "2026-10-01",
    "Echeance": "2026-12-20",
-   "Visibilite": "Ouvert",
+   "Visibilite": "Fiche seule",
    "Maj_le": 1794100000
   },
   {
@@ -189,7 +189,8 @@
    "Debut": "2026-09-01",
    "Fin": "2026-10-15",
    "Etat": "Fait",
-   "Type": "Action"
+   "Type": "Action",
+   "Volet": 1
   },
   {
    "id": 2,
@@ -203,7 +204,8 @@
    "Depend_de": [
     1
    ],
-   "Notes": "Une version courte (4 pages) et une version complète en ligne."
+   "Notes": "Une version courte (4 pages) et une version complète en ligne.",
+   "Volet": 2
   },
   {
    "id": 3,
@@ -216,7 +218,8 @@
    "Type": "Action",
    "Depend_de": [
     12
-   ]
+   ],
+   "Volet": 3
   },
   {
    "id": 4,
@@ -259,7 +262,8 @@
    "Responsable": 1,
    "Debut": "2026-09-01",
    "Fin": "2026-09-30",
-   "Etat": "Fait"
+   "Etat": "Fait",
+   "Volet": 1
   },
   {
    "id": 8,
@@ -273,7 +277,8 @@
    "Etat": "Fait",
    "Depend_de": [
     7
-   ]
+   ],
+   "Volet": 1
   },
   {
    "id": 9,
@@ -284,7 +289,8 @@
    "Responsable": 2,
    "Debut": "2026-10-16",
    "Fin": "2026-11-15",
-   "Etat": "Fait"
+   "Etat": "Fait",
+   "Volet": 2
   },
   {
    "id": 10,
@@ -298,7 +304,8 @@
    "Etat": "En cours",
    "Depend_de": [
     9
-   ]
+   ],
+   "Volet": 2
   },
   {
    "id": 11,
@@ -312,7 +319,8 @@
    "Etat": "À faire",
    "Depend_de": [
     10
-   ]
+   ],
+   "Volet": 2
   },
   {
    "id": 12,
@@ -324,7 +332,8 @@
    "Etat": "À faire",
    "Depend_de": [
     2
-   ]
+   ],
+   "Volet": 2
   },
   {
    "id": 13,
@@ -336,7 +345,8 @@
    "Etat": "À faire",
    "Depend_de": [
     3
-   ]
+   ],
+   "Volet": 3
   },
   {
    "id": 14,
@@ -410,6 +420,46 @@
    "Heure": "",
    "Participants": "",
    "Notes": "Trois demandes récurrentes : suivi des délais, doublons, relances."
+  }
+ ],
+ "Volets": [
+  {
+   "id": 1,
+   "Projet": 1,
+   "Nom": "Connaître les besoins",
+   "Description": "Entretiens et synthèse des besoins des derniers arrivants.",
+   "Responsables": [
+    1
+   ],
+   "Membres": [],
+   "Ecriture_reservee": false,
+   "Ordre": 1
+  },
+  {
+   "id": 2,
+   "Projet": 1,
+   "Nom": "Livret d'accueil",
+   "Description": "Rédaction, relecture et mise en page du livret.",
+   "Responsables": [
+    2
+   ],
+   "Membres": [
+    3
+   ],
+   "Ecriture_reservee": true,
+   "Ordre": 2
+  },
+  {
+   "id": 3,
+   "Projet": 1,
+   "Nom": "Journée d'intégration",
+   "Description": "Organisation de la première journée.",
+   "Responsables": [
+    3
+   ],
+   "Membres": [],
+   "Ecriture_reservee": false,
+   "Ordre": 3
   }
  ]
 }

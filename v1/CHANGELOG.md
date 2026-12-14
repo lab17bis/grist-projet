@@ -2,8 +2,20 @@
 
 Les adresses `/v1/` ne changent pas : chaque version ajoute ou corrige, sans retirer ce qui existe.
 
+## 2026-12-14 (volets, fiche seule, catalogue)
+- **Volets d'un projet** : nouvelle table `Volets` (nom, description, responsables, membres) et colonne `Actions.Volet`. Dans le plan d'action : volets avec leur avancement, ajout et modification, filtre par volet, liste rangée par volet, volet indiqué au kanban ; dans la Synthèse : qui fait quoi, avancement et retards par volet. Supprimer un volet garde ses actions.
+- **Écriture réservée par volet** : seuls les responsables et les membres d'un volet (et les porteurs) modifient ses actions ; tout le monde les voit. Appliqué par Grist (formule `Actions.Contributeurs`) ; le widget l'indique sur les actions concernées.
+- **Visibilité « Fiche seule »** : la fiche du projet reste visible par tous ; plan d'action, volets, journal et documents sont réservés à l'équipe. Nouvelles règles d'accès, placées après « Projet restreint ».
+- **Usage « Catalogue de projets »** (Réglages) : banque et fiches de présentation seulement. Par défaut, rien ne change (*Gestion de projet*).
+- Document d'une version précédente : *Mettre à jour le document* crée la table, la colonne et les règles ; la formule des droits et la liste des visibilités ne sont remplacées que si elles sont encore celles d'origine. Données et autres règles intactes.
+
+## 2026-12-09 (espacement et débordements)
+- Mise en page : correction d'un défaut qui collait ou faisait chevaucher les champs, cases à cocher et boutons. Dans un volet repliable (`<details>`), Chrome récent faisait déborder chaque champ de 2 rem sur son voisin ; les champs gardent maintenant leur largeur. Les cases à cocher qui se suivent, un champ suivi d'un bouton et les grilles de champs ont un espacement régulier (fichier partagé `commun/espacement.css`).
+- Écrans étroits (520 px et moins) : plus de défilement horizontal de la page ; les onglets de la barre passent sur leur propre ligne et défilent, les tableaux défilent dans leur cadre.
+
+
 ## 2026-12-03 (statistiques de visite)
-- Onglet *Statistiques* dans l'éditeur : visites des pages du document (pages publiques et vues dans Grist) par jour ou par mois, par heure et par page. Compteur commun à tous les widgets (`commun/visites.js`) : une table `Visites` et un formulaire publié (droit d'ajout seul), créés d'un clic ; rien qui identifie une personne (ni adresse, ni cookie) ; robots déclarés, navigateurs pilotés et pages restées moins de 3 secondes sans action non comptés. Facultatif : sans mise en route, rien ne change.
+- Onglet *Statistiques* dans l'éditeur : visites des pages du document (pages publiques et vues dans Grist) par jour ou par mois, par heure et par page. Compteur commun à tous les widgets (`commun/visites.js`) : une table `Visites` et un formulaire publié (droit d'ajout seul), créés d'un clic ; rien qui identifie une personne (ni adresse, ni cookie) ; robots déclarés, navigateurs pilotés et pages restées moins de 3 secondes sans action non comptés. Facultatif : sans mise en route, rien ne change. Le formulaire technique créé porte un titre explicite (« Compteur de visites », à ne pas remplir).
 
 ## 2026-12-02 (passerelles entre outils)
 - Onglet Rendez-vous : les décisions et actions prises dans l'outil Réunions s'affichent sous chaque réunion rattachée, sans recopie (tables `Decisions` et `Actions_reunion` lues si elles existent).

@@ -68,7 +68,7 @@
       cible.pied.id = 'pied';
     }
   }
-  var TABLES = ['Structures', 'Personnes', 'Comptes', 'Parametres', 'Projets', 'Actions', 'Journal', 'Documents'];
+  var TABLES = ['Structures', 'Personnes', 'Comptes', 'Parametres', 'Projets', 'Actions', 'Journal', 'Documents', 'Volets'];
   // Reunions est la table de l'outil Réunions (grist-reunion), partagée : lue si elle existe, jamais créée ici.
   // Decisions et Actions_reunion (grist-reunion) sont lues si elles existent : les décisions et actions des réunions
   // rattachées à un projet s'affichent dans sa fiche, sans être recopiées.
@@ -89,6 +89,8 @@
     onglet: 'presentation',
     modePlan: 'liste',   // affichage du plan d'action : liste | kanban | chronologie
     editionAction: null, // action dont le formulaire de modification est ouvert
+    editionVolet: null,  // { projet, id } : volet en cours d'ajout (id nul) ou de modification
+    filtreVolet: {},     // projet -> volet affiché dans le plan d'action ('' tous, 'aucun' hors volet)
     editionRdv: null,    // rendez-vous dont le formulaire de modification est ouvert
     pilotage: { structure: '', archives: false },
     form: null,          // valeurs du formulaire projet en cours d'édition
@@ -385,6 +387,32 @@
   }
 
   function actionsDu(id) { return (data.Actions || []).filter(function (a) { return num(a.Projet) === id; }); }
+  // Volets (dimensions) d'un projet : chacun a ses responsables, ses membres et ses actions.
+  function voletsDu(id) {
+    return (data.Volets || []).filter(function (v) { return num(v.Projet) === id; })
+      .sort(function (a, b) { return (Number(a.Ordre) || a.id) - (Number(b.Ordre) || b.id); });
+  }
+  function nomVolet(id) { var v = idx.Volets && idx.Volets[num(id)]; return v ? (v.Nom || 'Volet sans nom') : ''; }
+  function voletsActifs() { return aTable('Volets') && aColonne('Actions', 'Volet'); }
+  // « Fiche seule » n'est proposée que si le document a les règles d'accès qui l'appliquent (version à jour) :
+  // sans elles, le plan d'action resterait lisible par tous malgré le choix affiché.
+  function visibiliteFicheSeule() {
+    if (DEMO) return true;
+    if (!meta.memosACL) return aTable('Volets');
+    return meta.memosACL.some(function (m) { return /^Projet en fiche seule/.test(m); });
+  }
+  function membreVolet(v, pers) { return liste(v.Responsables).map(num).indexOf(pers) !== -1 || liste(v.Membres).map(num).indexOf(pers) !== -1; }
+  // Peut modifier l'action d'un volet réservé : porteur, membre du volet, Administration ou propriétaire. Grist décide ;
+  // le widget l'indique seulement, pour ne pas proposer un geste qui sera refusé.
+  function actionReservee(a) {
+    var v = idx.Volets && idx.Volets[num(a.Volet)];
+    if (!v || !v.Ecriture_reservee || DEMO) return false;
+    var p = idx.Projets[num(a.Projet)], moi = etat.moi.profil;
+    if (!moi) return true;
+    if (p && liste(p.Porteurs).map(num).indexOf(moi) !== -1) return false;
+    if (idx.Personnes[moi] && idx.Personnes[moi].Role === 'Administration') return false;
+    return !membreVolet(v, moi);
+  }
   function journalDu(id) { return (data.Journal || []).filter(function (j) { return num(j.Projet) === id; }); }
   function documentsDu(id) { return (data.Documents || []).filter(function (d) { return num(d.Projet) === id; }); }
 
@@ -976,7 +1004,7 @@
     var b = brouillonReglages;
     b.listes = b.listes || {}; b.couleurs = b.couleurs || {};
     var h = '<div class="cl-panneau"><p class="fr-text--sm">Réservé aux propriétaires du document. Les réglages sont enregistrés dans la description de la colonne <code>' + NOM_COLONNE_CONFIG + '</code> de la table Projets.</p><div class="sp-reglages">' +
-      '<section><h2 class="fr-h5">Listes de valeurs</h2><p class="fr-text--sm">Une valeur par ligne. À l\'enregistrement, les listes de choix des colonnes Grist sont mises à jour. Renommer une valeur ne modifie pas les projets existants.</p>';
+      sectionUsage(b) + '<section><h2 class="fr-h5">Listes de valeurs</h2><p class="fr-text--sm">Une valeur par ligne. À l\'enregistrement, les listes de choix des colonnes Grist sont mises à jour. Renommer une valeur ne modifie pas les projets existants.</p>';
     LISTES_REGLABLES.forEach(function (l) {
       var val = (b.listes[l[0]] && b.listes[l[0]].length ? b.listes[l[0]] : DEFAUTS[l[0]]).join('\n');
       h += '<div class="fr-input-group"><label class="fr-label" for="rg-' + l[0] + '">' + esc(l[1]) + '<span class="fr-hint-text">Colonne ' + l[2] + '.' + l[3] + '</span></label>' +
@@ -1003,6 +1031,17 @@
       '<input class="fr-input" type="number" min="1" id="rg-jours" data-reglage="joursAlerte" value="' + esc(b.joursAlerte || 60) + '"></div>';
     return h + '</section></div></div>';
   }
+  // Usage : catalogue (vitrine des projets, fiche seule) ou gestion de projet (plan d'action, volets, journal, documents).
+  function sectionUsage(b) {
+    var u = b.usage === 'catalogue' ? 'catalogue' : 'gestion';
+    var choix = [['gestion', 'Gestion de projet', 'Banque des projets, fiches avec plan d\'action, volets, journal, documents, Mon travail et vue d\'ensemble.'],
+      ['catalogue', 'Catalogue de projets', 'Banque des projets et fiches de présentation seulement : pour faire connaître les projets, sans les piloter ici. Les données déjà saisies sont gardées.']];
+    return '<section><h2 class="fr-h5">Usage de l\'outil</h2><fieldset class="fr-fieldset"><legend class="fr-sr-only">Usage de l\'outil</legend>' + choix.map(function (c) {
+      return '<div class="fr-fieldset__element"><div class="fr-radio-group"><input type="radio" id="rg-usage-' + c[0] + '" name="rg-usage" value="' + c[0] + '" data-reglage-usage' + (u === c[0] ? ' checked' : '') + '>' +
+        '<label class="fr-label" for="rg-usage-' + c[0] + '">' + c[1] + '<span class="fr-hint-text">' + c[2] + '</span></label></div></div>';
+    }).join('') + '</fieldset></section>';
+  }
+  function modeCatalogue() { return reglages.usage === 'catalogue'; }
   function reglagesRoles() { return '<div class="cl-panneau sp-reglages">' + sectionRoles() + '</div>'; }
 
   // Rôle « Administration » : voit et gère tous les projets, y compris restreints. Attribué par les propriétaires.
@@ -1231,6 +1270,7 @@
   function carteProjet(p) {
     var badges = '<li>' + badge(p.Phase, COULEUR_PHASE[p.Phase]) + '</li><li>' + badge(p.Etat, COULEUR_ETAT[p.Etat]) + '</li>';
     if (p.Visibilite === 'Restreint') badges += '<li>' + badge('Restreint', 'orange-terre-battue') + '</li>';
+    if (p.Visibilite === 'Fiche seule') badges += '<li>' + badge('Fiche seule', 'beige-gris-galet') + '</li>';
     if (!p.Archive && p.Jours_sans_activite !== null && p.Jours_sans_activite >= JOURS_ALERTE) {
       badges += '<li>' + badge('Sans activité depuis ' + p.Jours_sans_activite + ' j', 'error') + '</li>';
     }
@@ -1265,13 +1305,14 @@
 
     html += '<div class="sp-titre-ligne"><div>' +
       '<ul class="sp-badges"><li>' + badge(p.Phase, COULEUR_PHASE[p.Phase], false) + '</li><li>' + badge(p.Etat, COULEUR_ETAT[p.Etat], false) + '</li>' +
-      (p.Visibilite === 'Restreint' ? '<li>' + badge('Restreint', 'orange-terre-battue', false) + '</li>' : '') + '</ul>' +
+      (p.Visibilite === 'Restreint' ? '<li>' + badge('Restreint', 'orange-terre-battue', false) + '</li>' : '') +
+      (p.Visibilite === 'Fiche seule' ? '<li>' + badge('Fiche seule', 'beige-gris-galet', false) + '</li>' : '') + '</ul>' +
       '<h1 class="fr-h2">' + esc(p.Titre || 'Projet sans titre') + '</h1>' +
       '<p class="sp-fiche-meta fr-mb-0">' + esc(cheminDe(p.Structure_porteuse) || 'Structure non renseignée') + '</p></div>' +
       '<a class="fr-btn fr-btn--secondary fr-icon-edit-line fr-btn--icon-left" href="#/projet/' + id + '/modifier">Modifier la fiche</a></div>';
 
-    if (PUBLIC) etat.onglet = 'presentation';
-    var onglets = PUBLIC ? [['presentation', 'Présentation']] : [
+    if (PUBLIC || modeCatalogue()) etat.onglet = 'presentation';
+    var onglets = PUBLIC || modeCatalogue() ? [['presentation', 'Présentation']] : [
       ['presentation', 'Synthèse'],
       ['plan', "Plan d'action (" + acts.length + ')'],
       ['journal', 'Journal et notes (' + jour.length + ')'],
@@ -1287,7 +1328,7 @@
     else if (etat.onglet === 'journal') html += ongletJournal(p, jour);
     else if (etat.onglet === 'documents') html += ongletDocuments(p, docs);
     else if (etat.onglet === 'rendezvous' && rdvActif()) html += ongletRendezVous(p, rdvDu(id));
-    else html += (PUBLIC ? '' : syntheseProjet(p, acts, jour, docs)) + ongletPresentation(p);
+    else html += (PUBLIC || modeCatalogue() ? '' : syntheseProjet(p, acts, jour, docs)) + ongletPresentation(p);
     return html;
   }
 
@@ -1317,7 +1358,18 @@
       dernier ? esc((dernier.Type ? dernier.Type + ' : ' : '') + String(dernier.Message || '').slice(0, 120) + (String(dernier.Message || '').length > 120 ? '…' : '')) : 'Le journal est vide.', 'journal', 'Journal et notes');
     h += rdv ? carte('Prochain rendez-vous', esc(dateTexte(rdv.Date)), esc(rdv.Titre || ''), 'rendezvous', 'Rendez-vous')
       : carte('Documents', String(docs.length), docs.length ? 'document' + (docs.length > 1 ? 's' : '') + ' rattaché' + (docs.length > 1 ? 's' : '') + ' au projet' : 'Aucun document.', 'documents', 'Voir les documents');
-    return h + '</section>';
+    h += '</section>';
+    // Qui fait quoi : un volet par ligne, ses responsables et son avancement.
+    var volets = voletsActifs() ? voletsDu(p.id) : [];
+    if (volets.length) {
+      h += '<section class="sp-synthese-volets" aria-label="Volets du projet"><h3 class="fr-h6">Volets du projet</h3><ul class="sp-volets__resume">' + volets.map(function (v) {
+        var av = acts.filter(function (a) { return num(a.Volet) === v.id && !estJalon(a) && a.Etat !== 'Abandonné'; });
+        var f = av.filter(function (a) { return a.Etat === 'Fait'; }).length, r = av.filter(actionEnRetard).length, pc = av.length ? Math.round(100 * f / av.length) : 0;
+        return '<li><span class="sp-volet__nom">' + esc(v.Nom || 'Volet sans nom') + '</span><span class="fr-text--xs">' + esc(nomsPersonnes(v.Responsables) || 'Sans responsable') + '</span>' +
+          '<span class="sp-jauge" aria-hidden="true"><span style="width:' + pc + '%"></span></span><span class="fr-text--xs">' + (av.length ? pc + ' %' + (r ? ' · <strong>' + r + ' en retard</strong>' : '') : 'Aucune action') + '</span></li>';
+      }).join('') + '</ul></section>';
+    }
+    return h;
   }
 
   function info(titre, valeur) {
@@ -1579,26 +1631,32 @@
   }
   var TYPES_ACTION = [{ v: 'Action', t: 'Action' }, { v: 'Jalon', t: 'Jalon (une date clé)' }];
 
-  function ongletPlan(p, acts) {
+  function ongletPlan(p, actsTous) {
     var cle = 'action-' + p.id, b = brouillon(cle);
+    var volets = voletsActifs() ? voletsDu(p.id) : [];
+    var fv = volets.length ? (etat.filtreVolet[p.id] || '') : '';
+    var acts = !fv ? actsTous : actsTous.filter(function (a) { return fv === 'aucun' ? !num(a.Volet) : num(a.Volet) === num(fv); });
     var jalon = b.Type === 'Jalon';
     var parents = arbreActions(acts).filter(function (x) { return !estJalon(x.a); });
     var attrs = function (c) { return 'data-brouillon="' + cle + '" data-champ="' + c + '"'; };
     // Affichage (Liste, Kanban, Chronologie) en tête du volet, avant le formulaire d'ajout : il se voit sans faire défiler.
-    var html = acts.length ? '<div class="sp-plan__modes">' + selecteurMode('plan', etat.modePlan === 'calendrier' ? 'chronologie' : etat.modePlan, [['liste', 'Liste'], ['kanban', 'Kanban'], ['chronologie', 'Chronologie']], "Affichage du plan d'action") + '</div>' : '';
+    var html = voletsActifs() ? blocVolets(p, actsTous, volets) : '';
+    html += actsTous.length ? '<div class="sp-plan__modes">' + selecteurMode('plan', etat.modePlan === 'calendrier' ? 'chronologie' : etat.modePlan, [['liste', 'Liste'], ['kanban', 'Kanban'], ['chronologie', 'Chronologie']], "Affichage du plan d'action") +
+      (volets.length ? champSelect('f-volet-' + p.id, 'Volet', fv, [{ v: '', t: 'Tous les volets' }].concat(volets.map(function (v) { return { v: String(v.id), t: v.Nom || 'Volet sans nom' }; })).concat([{ v: 'aucun', t: 'Hors volet' }]), 'data-filtre-volet="' + p.id + '"', false) : '') + '</div>' : '';
     html += '<form class="sp-ajout sp-ajout--plan" data-form="action" data-projet="' + p.id + '" id="sp-ajout-action">' +
       '<div class="fr-input-group sp-ajout__titre"><label class="fr-label" for="a-intitule">' +
       (num(b.Parent) ? 'Nouvelle sous-action de « ' + esc((idx.Actions[num(b.Parent)] || {}).Intitule || '') + ' »' : 'Nouvelle action ou nouveau jalon') + '</label>' +
       '<input class="fr-input" id="a-intitule" ' + attrs('Intitule') + ' value="' + esc(b.Intitule || '') + '" required></div>' +
       champSelect('a-type', 'Type', b.Type || 'Action', TYPES_ACTION, attrs('Type') + ' data-rafraichir', false) +
       (parents.length ? champSelect('a-parent', 'Rattachée à', b.Parent || '', optionsActions(parents), attrs('Parent') + ' data-rafraichir', 'Aucune (action principale)') : '') +
+      (volets.length ? champSelect('a-volet', 'Volet', b.Volet || (fv && fv !== 'aucun' ? fv : ''), volets.map(function (v) { return { v: String(v.id), t: v.Nom || 'Volet sans nom' }; }), attrs('Volet'), 'Hors volet') : '') +
       champSelect('a-resp', 'Responsable', b.Responsable || '', optionsPersonnes(b.Responsable, p), attrs('Responsable'), 'Non attribuée') +
       (jalon ? '' : champDate('a-debut', 'Début', b.Debut, attrs('Debut'))) +
       champDate('a-fin', jalon ? 'Date du jalon' : 'Fin', b.Fin, attrs('Fin')) +
       '<button class="fr-btn fr-icon-add-line fr-btn--icon-left" type="submit">Ajouter</button></form>';
 
     if (!acts.length) {
-      return html + '<p class="sp-vide">Aucune action pour l\'instant. Découpez le projet en actions, puis en sous-actions, et posez des jalons pour les dates clés.</p>';
+      return html + '<p class="sp-vide">' + (fv ? 'Aucune action dans ce volet.' : 'Aucune action pour l\'instant. Découpez le projet en actions, puis en sous-actions, et posez des jalons pour les dates clés.') + '</p>';
     }
     var faites = acts.filter(function (a) { return a.Etat === 'Fait'; }).length;
     var attente = acts.filter(function (a) { return bloqueePar(a).length; }).length;
@@ -1608,20 +1666,113 @@
     if (etat.retro && idx.Actions[etat.retro] && num(idx.Actions[etat.retro].Projet) === p.id) html += panneauRetro();
     if (etat.modePlan === 'kanban') return html + kanbanActions(acts);
     if (etat.modePlan === 'chronologie' || etat.modePlan === 'calendrier') return html + chronologieActions(acts);
-    return html + listeActions(p, acts);
+    return html + listeActions(p, acts, volets.length && !fv ? volets : null);
   }
 
-  function listeActions(p, acts) {
+  // --- Volets du projet : dimensions avec leurs responsables et leurs membres -----
+
+  function blocVolets(p, acts, volets) {
+    var ouvert = etat.editionVolet && etat.editionVolet.projet === p.id;
+    var h = '<section class="sp-volets" aria-labelledby="sp-volets-titre-' + p.id + '"><div class="sp-volets__entete"><h3 class="fr-h6 fr-mb-0" id="sp-volets-titre-' + p.id + '">Volets du projet</h3>' +
+      (ouvert && !etat.editionVolet.id ? '' : '<button type="button" class="fr-btn fr-btn--sm fr-btn--secondary fr-icon-add-line fr-btn--icon-left" data-action="nouveau-volet" data-projet="' + p.id + '">Ajouter un volet</button>') + '</div>';
+    if (!volets.length && !ouvert) {
+      return h + '<p class="fr-text--sm sp-vide">Découpez le projet en volets (axes, chantiers, dimensions) : chacun a ses responsables, ses membres et ses actions. Tout le monde voit l\'ensemble ; vous pouvez réserver la modification des actions d\'un volet à ses membres.</p></section>';
+    }
+    h += '<ul class="sp-volets__liste">' + volets.map(function (v) {
+      if (ouvert && etat.editionVolet.id === v.id) return '<li class="sp-volet sp-volet--edition">' + formulaireVolet(p, v) + '</li>';
+      var av = acts.filter(function (a) { return num(a.Volet) === v.id && !estJalon(a) && a.Etat !== 'Abandonné'; });
+      var faites = av.filter(function (a) { return a.Etat === 'Fait'; }).length, pc = av.length ? Math.round(100 * faites / av.length) : null;
+      return '<li class="sp-volet"><div class="sp-volet__tete"><p class="sp-volet__nom">' + esc(v.Nom || 'Volet sans nom') + '</p>' +
+        (v.Ecriture_reservee ? badge('Modifiable par ses membres', 'orange-terre-battue', true) : '') + '</div>' +
+        (v.Description ? '<p class="fr-text--sm sp-volet__desc">' + esc(v.Description) + '</p>' : '') +
+        '<p class="fr-text--xs sp-volet__meta">' + (liste(v.Responsables).length ? 'Responsable' + (liste(v.Responsables).length > 1 ? 's' : '') + ' : ' + esc(nomsPersonnes(v.Responsables)) : 'Sans responsable') +
+        (liste(v.Membres).length ? ' · Membres : ' + esc(nomsPersonnes(v.Membres)) : '') + '</p>' +
+        '<div class="sp-volet__avancement"><span class="sp-jauge" aria-hidden="true"><span style="width:' + (pc || 0) + '%"></span></span><span class="fr-text--xs">' +
+        (pc === null ? 'Aucune action' : pc + ' % · ' + faites + ' action' + (faites > 1 ? 's' : '') + ' faite' + (faites > 1 ? 's' : '') + ' sur ' + av.length) + '</span></div>' +
+        '<p class="sp-actions-ligne"><button type="button" class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline" data-action="filtrer-volet" data-projet="' + p.id + '" data-id="' + v.id + '">Voir ses actions</button>' +
+        '<button type="button" class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline fr-icon-edit-line" data-action="editer-volet" data-projet="' + p.id + '" data-id="' + v.id + '">Modifier</button>' +
+        boutonSuppression('Volets', v.id) + '</p></li>';
+    }).join('') + (ouvert && !etat.editionVolet.id ? '<li class="sp-volet sp-volet--edition">' + formulaireVolet(p, null) + '</li>' : '') + '</ul></section>';
+    return h;
+  }
+
+  // Personnes proposées pour un volet : porteurs et équipe du projet (elles lisent ses actions, même en fiche seule).
+  function personnesDuProjet(p) {
+    var ids = liste(p.Porteurs).concat(liste(p.Equipe)).map(num).filter(function (x, i, l) { return x && l.indexOf(x) === i && idx.Personnes[x]; });
+    return ids.sort(function (a, b) { return nomPersonne(a).localeCompare(nomPersonne(b), 'fr'); });
+  }
+  function formulaireVolet(p, v) {
+    var cle = 'volet-' + (v ? v.id : 'n' + p.id);
+    var b = etat.brouillons[cle] || (etat.brouillons[cle] = {
+      Nom: v ? v.Nom || '' : '', Description: v ? v.Description || '' : '', Responsables: v ? liste(v.Responsables).map(num) : [],
+      Membres: v ? liste(v.Membres).map(num) : [], Ecriture_reservee: v ? !!v.Ecriture_reservee : false
+    });
+    var attrs = function (c) { return 'data-brouillon="' + cle + '" data-champ="' + c + '"'; };
+    var gens = personnesDuProjet(p);
+    var cases = function (champ, leg, aide) {
+      return '<fieldset class="fr-fieldset" id="' + cle + '-' + champ + '"><legend class="fr-fieldset__legend fr-text--regular">' + leg + '<span class="fr-hint-text">' + aide + '</span></legend>' +
+        (gens.length ? gens.map(function (id) {
+          var i = cle + '-' + champ + '-' + id;
+          return '<div class="fr-fieldset__element fr-fieldset__element--inline"><div class="fr-checkbox-group fr-checkbox-group--sm"><input type="checkbox" id="' + i + '" data-volet-personne="' + cle + '" data-champ="' + champ + '" value="' + id + '"' +
+            (b[champ].indexOf(id) !== -1 ? ' checked' : '') + '><label class="fr-label" for="' + i + '">' + esc(nomPersonne(id)) + '</label></div></div>';
+        }).join('') : '<p class="fr-text--sm">Ajoutez d\'abord des porteurs ou des membres à l\'équipe du projet (Modifier la fiche).</p>') + '</fieldset>';
+    };
+    return '<form class="sp-edition" data-form="volet" data-id="' + (v ? v.id : '') + '" data-projet="' + p.id + '"><h4 class="fr-h6 fr-mb-2w">' + (v ? 'Modifier le volet' : 'Nouveau volet') + '</h4>' +
+      '<div class="fr-input-group"><label class="fr-label" for="' + cle + '-nom">Nom du volet</label><input class="fr-input" id="' + cle + '-nom" ' + attrs('Nom') + ' value="' + esc(b.Nom) + '" required></div>' +
+      '<div class="fr-input-group"><label class="fr-label" for="' + cle + '-desc">Description<span class="fr-hint-text">Facultatif : périmètre, objectif du volet.</span></label>' +
+      '<textarea class="fr-input" rows="2" id="' + cle + '-desc" ' + attrs('Description') + '>' + esc(b.Description) + '</textarea></div>' +
+      cases('Responsables', 'Responsables', 'Ils mettent à jour la fiche du volet.') +
+      cases('Membres', 'Membres', 'Ils travaillent sur les actions du volet.') +
+      '<div class="fr-checkbox-group fr-checkbox-group--sm sp-volet__reserve"><input type="checkbox" id="' + cle + '-res" data-volet-reserve="' + cle + '"' + (b.Ecriture_reservee ? ' checked' : '') + '>' +
+      '<label class="fr-label" for="' + cle + '-res">Seuls les responsables et les membres du volet modifient ses actions<span class="fr-hint-text">Les porteurs du projet gardent la main. Tout le monde continue de voir les actions du volet. Appliqué par Grist (règles d\'accès), pas seulement par l\'affichage.</span></label></div>' +
+      '<ul class="fr-btns-group fr-btns-group--inline-sm fr-btns-group--sm fr-mt-2w"><li><button class="fr-btn" type="submit">' + (v ? 'Enregistrer' : 'Ajouter le volet') + '</button></li>' +
+      '<li><button type="button" class="fr-btn fr-btn--secondary" data-action="annuler-volet">Annuler</button></li></ul></form>';
+  }
+  function enregistrerVolet(vid, pid) {
+    var cle = 'volet-' + (vid || 'n' + pid), b = etat.brouillons[cle] || {};
+    if (!String(b.Nom || '').trim()) { etat.alerte = { type: 'error', texte: 'Donnez un nom au volet.' }; rendre(); return; }
+    var champs = {
+      Nom: String(b.Nom).trim(), Description: String(b.Description || '').trim(),
+      Responsables: b.Responsables && b.Responsables.length ? versListe(b.Responsables) : null,
+      Membres: b.Membres && b.Membres.length ? versListe(b.Membres) : null, Ecriture_reservee: !!b.Ecriture_reservee
+    };
+    var a = vid ? [['UpdateRecord', 'Volets', vid, champs]]
+      : [['AddRecord', 'Volets', null, Object.assign({ Projet: pid, Ordre: voletsDu(pid).length + 1 }, champs)]];
+    executer(a, vid ? 'Volet enregistré.' : 'Volet ajouté.', function () { delete etat.brouillons[cle]; etat.editionVolet = null; });
+  }
+  // Supprimer un volet : ses actions restent dans le projet, hors volet.
+  function actionsSuppressionVolet(id) {
+    var ids = (data.Actions || []).filter(function (a) { return num(a.Volet) === id; }).map(function (a) { return a.id; });
+    return (ids.length ? [['BulkUpdateRecord', 'Actions', ids, { Volet: ids.map(function () { return 0; }) }]] : []).concat([['RemoveRecord', 'Volets', id]]);
+  }
+
+  function listeActions(p, acts, groupes) {
     var html = '<div class="sp-defile"><table class="sp-table sp-plan"><thead><tr><th scope="col">Action</th><th scope="col">Responsable</th>' +
       '<th scope="col">Dates</th><th scope="col">État</th><th scope="col"><span class="fr-sr-only">Gérer</span></th></tr></thead><tbody>';
-    arbreActions(acts).forEach(function (x) {
-      var a = x.a;
+    // Avec des volets : une rubrique par volet, puis les actions hors volet. Une sous-action suit le volet de son action principale.
+    var arbre = arbreActions(acts), sections = [{ id: null, lignes: arbre }];
+    if (groupes) {
+      var voletRacine = {};
+      arbre.forEach(function (x) { if (!x.niveau) voletRacine.courant = num(x.a.Volet); x.volet = x.niveau ? voletRacine.courant : num(x.a.Volet); });
+      sections = groupes.map(function (v) { return { id: v.id, nom: v.Nom || 'Volet sans nom', lignes: arbre.filter(function (x) { return x.volet === v.id; }) }; })
+        .concat([{ id: 0, nom: 'Hors volet', lignes: arbre.filter(function (x) { return !groupes.some(function (v) { return v.id === x.volet; }); }) }])
+        .filter(function (sct) { return sct.lignes.length; });
+    }
+    sections.forEach(function (sct) {
+      if (groupes) html += '<tr class="sp-plan__groupe"><th scope="rowgroup" colspan="5">' + esc(sct.nom) + ' <span class="fr-text--xs">(' + sct.lignes.length + ')</span></th></tr>';
+      sct.lignes.forEach(function (x) { html += ligneAction(p, acts, x); });
+    });
+    return html + '</tbody></table></div>';
+  }
+  function ligneAction(p, acts, x) {
+      var html = '', a = x.a, verrou = actionReservee(a);
       html += '<tr class="' + (actionFinie(a) ? 'sp-table--fait' : '') + (estJalon(a) ? ' sp-plan__ligne-jalon' : '') + '">' +
         '<td><div class="sp-plan__titre" style="--sp-niveau:' + x.niveau + '">' +
         (estJalon(a) ? '<span class="sp-losange" aria-hidden="true"></span>' : (x.niveau ? '<span class="sp-plan__branche" aria-hidden="true">↳</span>' : '')) +
         '<span><span class="sp-plan__intitule">' + esc(a.Intitule || 'Sans titre') + '</span>' + badgesAction(a) +
         (a.Notes ? '<span class="sp-plan__notes">' + esc(resumeCourt(a.Notes)) + '</span>' : '') + '</span></div></td>' +
         '<td>' + esc(nomPersonne(a.Responsable)) + '</td><td class="sp-plan__dates">' + esc(datesAction(a)) + '</td>' +
+        (verrou ? '<td>' + esc(a.Etat || ETATS_ACTION[0]) + '</td><td><span class="fr-text--xs sp-verrou">Modifiable par les membres du volet</span></td></tr>' :
         '<td><label class="fr-sr-only" for="e-' + a.id + '">État de « ' + esc(a.Intitule) + ' »</label>' +
         '<select class="fr-select sp-plan__etat" id="e-' + a.id + '" data-etat-action="' + a.id + '">' +
         ETATS_ACTION.map(function (e) { return '<option' + ((a.Etat || ETATS_ACTION[0]) === e ? ' selected' : '') + '>' + esc(e) + '</option>'; }).join('') + '</select></td>' +
@@ -1629,16 +1780,15 @@
         '<button type="button" class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline fr-icon-edit-line" title="Modifier « ' + esc(a.Intitule) + ' »" data-action="editer-action" data-id="' + a.id + '"' + (etat.editionAction === a.id ? ' aria-expanded="true"' : '') + '>Modifier</button>' +
         (dependances(a).length ? '<button type="button" class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline fr-icon-calendar-line" title="Rétroplanning depuis « ' + esc(a.Intitule) + ' »" data-action="retro" data-id="' + a.id + '">Rétroplanning</button>' : '') +
         (estJalon(a) ? '' : '<button type="button" class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline fr-icon-add-line" title="Ajouter une sous-action à « ' + esc(a.Intitule) + ' »" data-action="sous-action" data-id="' + a.id + '" data-projet="' + p.id + '">Ajouter une sous-action</button>') +
-        boutonSuppression('Actions', a.id) + '</span></td></tr>';
-      if (etat.editionAction === a.id) html += '<tr class="sp-plan__edition"><td colspan="5">' + formulaireAction(p, a, acts) + '</td></tr>';
-    });
-    return html + '</tbody></table></div>';
+        boutonSuppression('Actions', a.id) + '</span></td></tr>');
+      if (etat.editionAction === a.id && !verrou) html += '<tr class="sp-plan__edition"><td colspan="5">' + formulaireAction(p, a, acts) + '</td></tr>';
+      return html;
   }
 
   function formulaireAction(p, a, acts) {
     var cle = 'edit-' + a.id;
     var b = etat.brouillons[cle] || (etat.brouillons[cle] = {
-      Intitule: a.Intitule || '', Type: a.Type || 'Action', Parent: num(a.Parent) || '', Responsable: num(a.Responsable) || '',
+      Intitule: a.Intitule || '', Type: a.Type || 'Action', Parent: num(a.Parent) || '', Volet: num(a.Volet) || '', Responsable: num(a.Responsable) || '',
       Debut: dateVersSaisie(a.Debut), Fin: dateVersSaisie(a.Fin), Etat: a.Etat || ETATS_ACTION[0], Notes: a.Notes || '',
       Depend_de: liste(a.Depend_de).map(num)
     });
@@ -1654,6 +1804,7 @@
       '<input class="fr-input" id="ed-int-' + a.id + '" ' + attrs('Intitule') + ' value="' + esc(b.Intitule) + '" required></div>' +
       champSelect('ed-type-' + a.id, 'Type', b.Type, TYPES_ACTION, attrs('Type') + ' data-rafraichir', false) +
       champSelect('ed-par-' + a.id, 'Rattachée à', b.Parent, optionsActions(arbreActions(autres).filter(function (x) { return !estJalon(x.a); })), attrs('Parent'), 'Aucune (action principale)') +
+      (voletsActifs() && voletsDu(p.id).length ? champSelect('ed-volet-' + a.id, 'Volet', b.Volet ? String(b.Volet) : '', voletsDu(p.id).map(function (v) { return { v: String(v.id), t: v.Nom || 'Volet sans nom' }; }), attrs('Volet'), 'Hors volet') : '') +
       champSelect('ed-resp-' + a.id, 'Responsable', b.Responsable, optionsPersonnes(b.Responsable, p), attrs('Responsable'), 'Non attribuée') +
       champSelect('ed-etat-' + a.id, 'État', b.Etat, ETATS_ACTION, attrs('Etat'), false) +
       (jalon ? '' : champDate('ed-deb-' + a.id, 'Début', b.Debut, attrs('Debut') + ' data-rafraichir')) +
@@ -1686,7 +1837,7 @@
     var jalon = b.Type === 'Jalon';
     var deps = (b.Depend_de || []).filter(function (x) { return x !== aid; });
     var champs = seulementColonnes('Actions', {
-      Intitule: String(b.Intitule).trim(), Type: b.Type || 'Action', Parent: num(b.Parent), Responsable: num(b.Responsable),
+      Intitule: String(b.Intitule).trim(), Type: b.Type || 'Action', Parent: num(b.Parent), Volet: num(b.Volet), Responsable: num(b.Responsable),
       Debut: jalon ? null : saisieVersDate(b.Debut), Fin: saisieVersDate(b.Fin), Etat: b.Etat || ETATS_ACTION[0],
       Notes: b.Notes || '', Depend_de: deps.length ? versListe(deps) : null
     });
@@ -1851,7 +2002,7 @@
     var cartes = acts.map(function (a) { return Object.assign({ _colonne: a.Etat || ETATS_ACTION[0] }, a); });
     return kanban(ETATS_ACTION, cartes, 'Actions', 'Etat', function (a) {
       var parent = idx.Actions[num(a.Parent)];
-      var meta = [nomPersonne(a.Responsable), datesAction(a)].filter(Boolean).join(' · ');
+      var meta = [nomVolet(a.Volet), nomPersonne(a.Responsable), datesAction(a)].filter(Boolean).join(' · ');
       return (parent ? '<p class="sp-ticket__parent">↳ ' + esc(parent.Intitule) + '</p>' : '') +
         '<p class="sp-ticket__titre">' + (estJalon(a) ? '<span class="sp-losange" aria-hidden="true"></span>' : '') + esc(a.Intitule) + '</p>' +
         (meta ? '<p class="sp-ticket__meta">' + esc(meta) + '</p>' : '') + badgesAction(a);
@@ -2017,7 +2168,7 @@
   function navigation(active) {
     if (PUBLIC) return '';
     var liens = [['banque', '#/', 'Banque des projets']];
-    if (etat.moi.profil) liens.push(['travail', '#/travail', 'Mon travail']);
+    if (etat.moi.profil && !modeCatalogue()) liens.push(['travail', '#/travail', 'Mon travail']);
     liens.push(['pilotage', '#/pilotage', "Vue d'ensemble"]);
     if (etat.moi.email && !etat.moi.lecture) {
       liens.push(['profil', '#/profil', etat.moi.profil ? 'Mon profil : ' + nomPersonne(etat.moi.profil) : 'Mon profil']);
@@ -2383,7 +2534,20 @@
     return fetch('schema.json').then(function (r) { return r.json(); }).then(function (j) { schemaCache = j; return j; });
   }
   function miseAJourNecessaire() {
-    return !DEMO && !PUBLIC && meta.lu && aTable('Actions') && aTable('Personnes') && (!aColonne('Actions', 'Parent') || !aColonne('Personnes', 'Role') || !aColonne('Projets', 'Admins') || reglesSecuriteManquantes());
+    return !DEMO && !PUBLIC && meta.lu && aTable('Actions') && aTable('Personnes') && (!aColonne('Actions', 'Parent') || !aColonne('Personnes', 'Role') || !aColonne('Projets', 'Admins') ||
+      !aTable('Volets') || !aColonne('Actions', 'Volet') || reglesSecuriteManquantes() || reglesVoletsManquantes());
+  }
+  // Volets et « Fiche seule » : règles d'accès propres à cette version (lisibles par les propriétaires seulement).
+  function colonneDoc(table, col) {
+    var t = (meta.tables || []).filter(function (x) { return x.tableId === table; })[0];
+    return t ? (meta.colonnes || []).filter(function (c) { return c.parentId === t.id && c.colId === col; })[0] || null : null;
+  }
+  // Ressources dont toutes les règles arrivent avec cette version : celles des tables ajoutées après coup.
+  function nouvellesRegles(r) { return r.tableId === 'Volets'; }
+  function reglesVoletsManquantes() {
+    if (!meta.memosACL || !aTable('Volets')) return false;
+    return !meta.memosACL.some(function (m) { return /^Projet en fiche seule/.test(m); }) ||
+      !meta.memosACL.some(function (m) { return m === 'Co-porteurs : gèrent les volets de leur projet'; });
   }
   // Règles ajoutées après coup (rule.avant du schéma) absentes d'un document : visible seulement par un propriétaire,
   // seul à lire les règles. Ne compte que les règles dont la table et les colonnes existent dans le document.
@@ -2425,10 +2589,12 @@
   }
   function bandeauMiseAJour() {
     if (!miseAJourNecessaire()) return bandeauComplement();
-    var seulesRegles = aColonne('Actions', 'Parent') && aColonne('Personnes', 'Role') && aColonne('Projets', 'Admins');
+    var seulesRegles = aColonne('Actions', 'Parent') && aColonne('Personnes', 'Role') && aColonne('Projets', 'Admins') && aTable('Volets') && aColonne('Actions', 'Volet') && !reglesVoletsManquantes();
+    var volets = !aTable('Volets') || !aColonne('Actions', 'Volet') || reglesVoletsManquantes();
     return '<div class="fr-notice fr-notice--info sp-notice"><div class="fr-container"><div class="fr-notice__body">' +
       '<p class="fr-notice__title">' + (seulesRegles ? 'Mise à jour de sécurité : si le document est rendu public, les actions, le journal, les documents des projets et les adresses des personnes ne seront plus lisibles sans compte. ' :
-        'Nouvelle version : sous-actions, jalons, dépendances entre actions et rôle « Administration ». ') +
+        volets ? 'Nouvelle version : volets dans les projets (qui fait quoi, actions modifiables par les seuls membres d\'un volet) et visibilité « Fiche seule ». Rien n\'est supprimé ni renommé. '
+          : 'Nouvelle version : sous-actions, jalons, dépendances entre actions et rôle « Administration ». ') +
       'Un propriétaire du document doit la mettre à jour. ' +
       '<button type="button" class="fr-link" data-action="mettre-a-jour">Mettre à jour le document</button></p></div></div></div>';
   }
@@ -2438,9 +2604,25 @@
     var estRef = function (c) { return /^Ref(List)?:/.test(c.type); };
     etat.alerte = { type: 'info', texte: 'Mise à jour en cours…' };
     rendre();
+    var nouvelles = [];
     return chargerSchema().then(function (j) {
       sch = j;
+      // Tables de l'outil absentes (Volets, ajoutée après coup) : créées avec leurs colonnes simples,
+      // puis traitées comme des colonnes manquantes pour les références et les formules.
+      nouvelles = TABLES.filter(function (t) { return sch.tables[t] && !aTable(t); });
+      if (!nouvelles.length) return null;
+      return grist.docApi.applyUserActions(nouvelles.map(function (t) {
+        return ['AddTable', t, sch.tables[t].filter(function (c) { return !estRef(c) && !c.isFormula; }).map(function (c) {
+          var o = { id: c.id, type: c.type, isFormula: false };
+          if (c.label) o.label = c.label;
+          if (c.formula) o.formula = c.formula;
+          if (c.widgetOptions) o.widgetOptions = opts(c);
+          return o;
+        })];
+      }));
+    }).then(function () {
       var manque = colonnesManquantes(sch);
+      nouvelles.forEach(function (t) { sch.tables[t].forEach(function (c) { if (estRef(c) || c.isFormula) manque.push({ table: t, c: c }); }); });
       var a = [];
       // Colonnes simples, puis références, puis formules.
       manque.filter(function (m) { return !estRef(m.c) && !m.c.isFormula; }).forEach(function (m) {
@@ -2455,6 +2637,14 @@
       // Avancement : calculé désormais sur les actions sans sous-action, hors jalons.
       var av = (sch.tables.Projets || []).filter(function (c) { return c.id === 'Avancement'; })[0];
       if (av && aColonne('Projets', 'Avancement')) a.push(['ModifyColumn', 'Projets', 'Avancement', { formula: av.formula }]);
+      // Droits de contribution d'une action : désormais selon son volet. Remplacé seulement si la formule est
+      // encore celle d'origine (une formule modifiée à la main est gardée).
+      var contrib = colonneDoc('Actions', 'Contributeurs'), nouvelleContrib = (sch.tables.Actions || []).filter(function (c) { return c.id === 'Contributeurs'; })[0];
+      if (contrib && nouvelleContrib && String(contrib.formula || '').trim() === 'list($Projet.Contributeurs)') a.push(['ModifyColumn', 'Actions', 'Contributeurs', { formula: nouvelleContrib.formula, label: nouvelleContrib.label }]);
+      // Visibilité : ajoute « Fiche seule » à la liste de choix si elle est encore celle d'origine.
+      var vis = colonneDoc('Projets', 'Visibilite'), choixVis = [];
+      try { choixVis = JSON.parse((vis && vis.widgetOptions) || '{}').choices || []; } catch (e) { choixVis = []; }
+      if (vis && choixVis.join('|') === 'Ouvert|Restreint') a.push(['ModifyColumn', 'Projets', 'Visibilite', { widgetOptions: JSON.stringify(Object.assign(JSON.parse(vis.widgetOptions || '{}'), { choices: ['Ouvert', 'Fiche seule', 'Restreint'] })) }]);
       // Rôle « Membre » pour les personnes existantes (la formule de déclenchement ne vaut que pour les nouvelles).
       return (a.length ? grist.docApi.applyUserActions(a) : Promise.resolve()).then(function () {
         if (!manque.some(function (m) { return m.table === 'Personnes' && m.c.id === 'Role'; })) return null;
@@ -2485,6 +2675,18 @@
       ressources.forEach(function (r) {
         if (r.colIds === 'Acces,Lecteurs,Cree_par,Contributeurs') a.push(['UpdateRecord', '_grist_ACLResources', r.id, { colIds: r.colIds + ',Admins' }]);
       });
+      // Tables arrivées avec cette version (Volets) : leurs ressources et toutes leurs règles du modèle.
+      var resNeuves = sch.acl.resources.filter(function (r) { return nouvellesRegles(r) && !resDoc(r); }), carteNeuve = {};
+      if (resNeuves.length) {
+        a.push(['BulkAddRecord', '_grist_ACLResources', resNeuves.map(function (r, i) { carteNeuve[r.id] = -(i + 1); return -(i + 1); }),
+          { tableId: resNeuves.map(function (r) { return r.tableId; }), colIds: resNeuves.map(function (r) { return r.colIds; }) }]);
+        var maxPos = regles.reduce(function (m, y) { return Math.max(m, y.rulePos || 0); }, 0);
+        var rn = sch.acl.rules.filter(function (r) { return carteNeuve[r.resource]; });
+        if (rn.length) a.push(['BulkAddRecord', '_grist_ACLRules', rn.map(function () { return null; }), {
+          resource: rn.map(function (r) { return carteNeuve[r.resource]; }), aclFormula: rn.map(function (r) { return r.aclFormula || ''; }),
+          permissionsText: rn.map(function (r) { return r.permissionsText || ''; }), rulePos: rn.map(function (r) { return maxPos + (r.rulePos || 0); }),
+          memo: rn.map(function (r) { return r.memo || ''; }), userAttributes: rn.map(function () { return ''; }) }]);
+      }
       sch.acl.rules.filter(function (r) { return r.apres || r.avant; }).forEach(function (r) {
         var rs = resSchema[r.resource], rd = rs && resDoc(rs);
         if (!rd) return;
@@ -2582,7 +2784,8 @@
         return '<p class="sp-ticket__titre"><a href="#/projet/' + p.id + '">' + esc(p.Titre || 'Projet sans titre') + '</a></p>' +
           '<p class="sp-ticket__meta">' + esc(libelleStructure(p.Structure_porteuse)) + '</p>' +
           '<ul class="sp-badges">' + '<li>' + badge(p.Etat, COULEUR_ETAT[p.Etat]) + '</li>' +
-          (p.Visibilite === 'Restreint' ? '<li>' + badge('Restreint', 'orange-terre-battue') + '</li>' : '') + '</ul>';
+          (p.Visibilite === 'Restreint' ? '<li>' + badge('Restreint', 'orange-terre-battue') + '</li>' : '') +
+          (p.Visibilite === 'Fiche seule' ? '<li>' + badge('Fiche seule', 'beige-gris-galet') + '</li>' : '') + '</ul>';
       });
 
     // Calendrier des projets
@@ -2631,7 +2834,7 @@
       Phase: p.Phase || 'Idée', Etat: p.Etat || 'En cours', Origine: p.Origine || '',
       Commanditaire: num(p.Commanditaire) || '', Mission: p.Mission || '', Objectifs: p.Objectifs || '',
       Thematiques: liste(p.Thematiques), Date_debut: dateVersSaisie(p.Date_debut), Echeance: dateVersSaisie(p.Echeance),
-      Visibilite: p.Visibilite === 'Restreint' ? 'Restreint' : 'Ouvert'
+      Visibilite: p.Visibilite === 'Restreint' || p.Visibilite === 'Fiche seule' ? p.Visibilite : 'Ouvert'
     } : {
       Titre: '', Resume: '', Structure_porteuse: num(etat.moi.profil && idx.Personnes[etat.moi.profil].Structure) || '',
       Porteurs: etat.moi.profil ? [etat.moi.profil] : [], Equipe: [], Structures_associees: [],
@@ -2803,10 +3006,13 @@
       }).join('') + '</fieldset>') +
 
       '<fieldset class="fr-fieldset"><legend class="fr-fieldset__legend fr-h5">Visibilité</legend>' +
-      ['Ouvert', 'Restreint'].map(function (v) {
-        var aide = v === 'Ouvert' ? "Visible par toutes les personnes qui ont accès à l'espace." : "Visible seulement par les porteurs, l'équipe, la personne qui a confié la mission et les administrateurs.";
-        return '<div class="fr-fieldset__element"><div class="fr-radio-group"><input type="radio" id="v-' + v + '" name="p-visibilite" value="' + v + '" data-champ-form="Visibilite"' +
-          (f.Visibilite === v ? ' checked' : '') + '><label class="fr-label" for="v-' + v + '">' + v + '<span class="fr-hint-text">' + aide + '</span></label></div></div>';
+      ['Ouvert'].concat(visibiliteFicheSeule() ? ['Fiche seule'] : []).concat(['Restreint']).map(function (v) {
+        var aide = v === 'Ouvert' ? "Tout est visible par les personnes qui ont accès à l'espace : fiche, plan d'action, journal, documents."
+          : v === 'Fiche seule' ? "La fiche est visible par tous ; le plan d'action, les volets, le journal et les documents sont réservés aux porteurs, à l'équipe, à la personne qui a confié la mission et aux administrateurs."
+          : "Tout le projet est visible seulement par les porteurs, l'équipe, la personne qui a confié la mission et les administrateurs.";
+        var iv = 'v-' + v.replace(/\s/g, '-');
+        return '<div class="fr-fieldset__element"><div class="fr-radio-group"><input type="radio" id="' + iv + '" name="p-visibilite" value="' + v + '" data-champ-form="Visibilite"' +
+          (f.Visibilite === v ? ' checked' : '') + '><label class="fr-label" for="' + iv + '">' + v + '<span class="fr-hint-text">' + aide + '</span></label></div></div>';
       }).join('') + '</fieldset>' +
 
       '<ul class="fr-btns-group fr-btns-group--inline-md">' +
@@ -2910,6 +3116,7 @@
       var tSup = el.getAttribute('data-table'), idSup = num(el.getAttribute('data-id'));
       if (etat.editionAction === idSup) etat.editionAction = null;
       if (tSup === 'Reunions') { actionsSuppressionRdv(idSup).then(function (acts) { executer(acts, 'Rendez-vous supprimé.'); }); return; }
+      if (tSup === 'Volets') { executer(actionsSuppressionVolet(idSup), 'Volet supprimé. Ses actions restent dans le projet, hors volet.'); return; }
       executer(tSup === 'Actions' ? actionsSuppressionAction(idSup) : [['RemoveRecord', tSup, idSup]], 'Élément supprimé.');
     }
     else if (a === 'editer-action') {
@@ -2935,6 +3142,10 @@
       var champSa = document.getElementById('a-intitule');
       if (champSa) { champSa.scrollIntoView({ block: 'center' }); champSa.focus(); }
     }
+    else if (a === 'nouveau-volet') { etat.editionVolet = { projet: num(el.getAttribute('data-projet')), id: null }; etat.alerte = null; rendre(); var nv = document.querySelector('[data-form="volet"] input'); if (nv) nv.focus(); }
+    else if (a === 'editer-volet') { etat.editionVolet = { projet: num(el.getAttribute('data-projet')), id: num(el.getAttribute('data-id')) }; etat.alerte = null; rendre(); var ev = document.querySelector('[data-form="volet"] input'); if (ev) ev.focus(); }
+    else if (a === 'annuler-volet') { if (etat.editionVolet) delete etat.brouillons['volet-' + (etat.editionVolet.id || 'n' + etat.editionVolet.projet)]; etat.editionVolet = null; rendre(); }
+    else if (a === 'filtrer-volet') { etat.filtreVolet[num(el.getAttribute('data-projet'))] = el.getAttribute('data-id'); rendre(); var fl = document.getElementById('f-volet-' + el.getAttribute('data-projet')); if (fl) fl.focus(); }
     else if (a === 'mettre-a-jour') { mettreAJour(); }
     else if (a === 'completer-document') { el.disabled = true; installer(false); }
     else if (a === 'retro') { var idr = num(el.getAttribute('data-id')); etat.retro = etat.retro === idr ? null : idr; etat.alerte = null; rendre(); var pr = document.querySelector('.sp-retro'); if (pr) pr.scrollIntoView({ block: 'nearest' }); }
@@ -3019,6 +3230,12 @@
       var lc = (brouillonReglages.carteChamps || []).filter(function (x) { return x !== cn; });
       if (t.checked) lc.push(cn);
       brouillonReglages.carteChamps = lc;
+      if (configLab) configLab.modifie(true);
+      return;
+    }
+    if (t.hasAttribute('data-reglage-usage')) {
+      brouillonReglages.usage = t.value === 'catalogue' ? 'catalogue' : undefined;
+      if (brouillonReglages.usage === undefined) delete brouillonReglages.usage;
       if (configLab) configLab.modifie(true);
       return;
     }
@@ -3142,6 +3359,14 @@
       var cleP = el.getAttribute('data-pilotage');
       etat.pilotage[cleP] = el.type === 'checkbox' ? el.checked : el.value;
       rendre();
+    } else if (el.hasAttribute('data-filtre-volet')) {
+      etat.filtreVolet[num(el.getAttribute('data-filtre-volet'))] = el.value; rendre();
+    } else if (el.hasAttribute('data-volet-personne')) {
+      var bv = brouillon(el.getAttribute('data-volet-personne')), chv = el.getAttribute('data-champ'), idv = num(el.value);
+      bv[chv] = (bv[chv] || []).filter(function (x) { return x !== idv; });
+      if (el.checked) bv[chv].push(idv);
+    } else if (el.hasAttribute('data-volet-reserve')) {
+      brouillon(el.getAttribute('data-volet-reserve')).Ecriture_reservee = el.checked;
     } else if (el.hasAttribute('data-mode')) {
       etat.modePlan = el.value; etat.suppression = null; rendre();
     } else if (el.hasAttribute('data-onglet')) {
@@ -3184,6 +3409,7 @@
     if (type === 'projet') { enregistrerProjet(pid || null); return; }
     if (type === 'mon-profil') { enregistrerMonProfil(); return; }
     if (type === 'edit-action') { enregistrerAction(num(form.getAttribute('data-id'))); return; }
+    if (type === 'volet') { enregistrerVolet(num(form.getAttribute('data-id')), pid); return; }
     if (type === 'edit-rdv') { enregistrerRdv(num(form.getAttribute('data-id')), pid); return; }
 
     var cle = type + '-' + pid;
@@ -3192,10 +3418,13 @@
     if (type === 'action') {
       if (!String(b.Intitule || '').trim()) return;
       var jalonAjout = b.Type === 'Jalon';
-      champs = seulementColonnes('Actions', { Projet: pid, Intitule: String(b.Intitule).trim(), Type: b.Type || 'Action', Parent: num(b.Parent),
+      // Volet : celui choisi, sinon celui de l'action principale, sinon le volet affiché.
+      var fvA = etat.filtreVolet[pid], par = idx.Actions[num(b.Parent)];
+      var volA = num(b.Volet) || (par ? num(par.Volet) : 0) || (fvA && fvA !== 'aucun' && b.Volet === undefined ? num(fvA) : 0);
+      champs = seulementColonnes('Actions', { Projet: pid, Intitule: String(b.Intitule).trim(), Type: b.Type || 'Action', Parent: num(b.Parent), Volet: volA,
         Responsable: num(b.Responsable), Debut: jalonAjout ? null : saisieVersDate(b.Debut), Fin: saisieVersDate(b.Fin), Etat: ETATS_ACTION[0] });
       executer([['AddRecord', 'Actions', null, champs]], jalonAjout ? 'Jalon ajouté.' : (num(b.Parent) ? 'Sous-action ajoutée.' : 'Action ajoutée.'), function () {
-        var garder = { Parent: b.Parent, Responsable: b.Responsable };
+        var garder = { Parent: b.Parent, Responsable: b.Responsable, Volet: b.Volet };
         etat.brouillons[cle] = num(b.Parent) ? garder : {};
       });
     } else if (type === 'journal') {
@@ -3223,7 +3452,7 @@
 
   var ficheCourante = null;
   window.addEventListener('hashchange', function () {
-    etat.alerte = null; etat.suppression = null; etat.ajout = null; etat.doublon = null; etat.pasMoi = null; etat.editionAction = null; etat.editionRdv = null; etat.retro = null;
+    etat.alerte = null; etat.suppression = null; etat.ajout = null; etat.doublon = null; etat.pasMoi = null; etat.editionAction = null; etat.editionRdv = null; etat.retro = null; etat.editionVolet = null;
     var r = route();
     if (r.vue !== 'profil') etat.profilForm = null;
     if (r.vue === 'fiche' && r.id !== ficheCourante) { etat.onglet = 'presentation'; ficheCourante = r.id; }
