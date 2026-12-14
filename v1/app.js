@@ -408,6 +408,7 @@
     var v = idx.Volets && idx.Volets[num(a.Volet)];
     if (!v || !v.Ecriture_reservee || DEMO) return false;
     var p = idx.Projets[num(a.Projet)], moi = etat.moi.profil;
+    if (meta.memosACL && meta.memosACL.length) return false; // règles lisibles : propriétaire du document
     if (!moi) return true;
     if (p && liste(p.Porteurs).map(num).indexOf(moi) !== -1) return false;
     if (idx.Personnes[moi] && idx.Personnes[moi].Role === 'Administration') return false;
