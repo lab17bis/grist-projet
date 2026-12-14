@@ -3,6 +3,7 @@
 Les adresses `/v1/` ne changent pas : chaque version ajoute ou corrige, sans retirer ce qui existe.
 
 ## 2026-12-14 (budget du projet)
+- Modèle téléchargeable `modele/modele-grist-projet.grist` régénéré par la migration du widget : il contient désormais la table `Volets` et les règles « Fiche seule ».
 - **Budget du projet** : si le document contient la table `Budgets` de grist-budget, la synthèse d'un projet affiche ses budgets en lecture seule (alloué, engagé, part payée pour l'équipe du budget ; montant communiqué seulement pour les autres). La table n'est jamais créée ni modifiée par cet outil. Sans elle, rien ne change.
 
 ## 2026-12-14 (volets, fiche seule, catalogue)
