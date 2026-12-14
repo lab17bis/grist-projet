@@ -461,5 +461,39 @@
    "Ecriture_reservee": false,
    "Ordre": 3
   }
+ ],
+ "Budgets": [
+  {
+   "id": 1,
+   "Intitule": "Livret d'accueil",
+   "Projet": 1,
+   "Volet": 2,
+   "Exercice": 2026,
+   "Montant_alloue": 12000,
+   "Engage": 6300,
+   "Paye": 3500,
+   "Communication": "Montant et répartition",
+   "Public_montant": 12000,
+   "Public_realise": 3500
+  },
+  {
+   "id": 2,
+   "Intitule": "Journée d'intégration",
+   "Projet": 1,
+   "Volet": 3,
+   "Exercice": 2026,
+   "Montant_alloue": [
+    "C"
+   ],
+   "Engage": [
+    "C"
+   ],
+   "Paye": [
+    "C"
+   ],
+   "Communication": "Montant global",
+   "Public_montant": 4500,
+   "Public_realise": 0
+  }
  ]
 }

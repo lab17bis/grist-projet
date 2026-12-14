@@ -72,7 +72,10 @@
   // Reunions est la table de l'outil Réunions (grist-reunion), partagée : lue si elle existe, jamais créée ici.
   // Decisions et Actions_reunion (grist-reunion) sont lues si elles existent : les décisions et actions des réunions
   // rattachées à un projet s'affichent dans sa fiche, sans être recopiées.
-  var TABLES_LUES = TABLES.concat(['Reunions', 'Decisions', 'Actions_reunion']);
+  // Budgets est la table du suivi budgétaire (grist-budget), partagée : lue si elle existe, jamais créée ni modifiée ici.
+  // Les règles d'accès de grist-budget décident de ce qui arrive : le détail pour l'équipe d'un budget, les colonnes
+  // publiques des budgets communiqués pour les autres.
+  var TABLES_LUES = TABLES.concat(['Reunions', 'Decisions', 'Actions_reunion', 'Budgets']);
 
   // ---------------------------------------------------------------------------
   // État de l'application
@@ -1370,7 +1373,39 @@
           '<span class="sp-jauge" aria-hidden="true"><span style="width:' + pc + '%"></span></span><span class="fr-text--xs">' + (av.length ? pc + ' %' + (r ? ' · <strong>' + r + ' en retard</strong>' : '') : 'Aucune action') + '</span></li>';
       }).join('') + '</ul></section>';
     }
-    return h;
+    return h + blocBudgets(p);
+  }
+
+  // --- Budget du projet (lecture seule, depuis grist-budget) ---------------------
+  function censure(v) { return Array.isArray(v) && v[0] === 'C'; }
+  function chiffre(v) { var n = typeof v === 'number' ? v : parseFloat(v); return isFinite(n) ? n : 0; }
+  function euros(n) {
+    return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: Math.round(n) === n ? 0 : 2, maximumFractionDigits: 2 }).format(n);
+  }
+  function blocBudgets(p) {
+    var bs = (data.Budgets || []).filter(function (b) { return num(b.Projet) === p.id; });
+    var lignes = [], tot = { alloue: 0, engage: 0, paye: 0 }, detail = 0;
+    bs.forEach(function (b) {
+      var volet = b.Volet && idx.Volets && idx.Volets[num(b.Volet)] ? idx.Volets[num(b.Volet)].Nom : '';
+      var nom = esc(b.Intitule || 'Budget sans intitulé') + (volet ? ' <span class="fr-text--xs">· volet ' + esc(volet) + '</span>' : '') + (b.Exercice ? ' <span class="fr-text--xs">· ' + esc(b.Exercice) + '</span>' : '');
+      if (b.Montant_alloue !== undefined && b.Montant_alloue !== null && !censure(b.Montant_alloue)) {
+        // Équipe du budget : montants détaillés, calculés par Grist.
+        var a = chiffre(b.Montant_alloue), e = chiffre(b.Engage), pa = chiffre(b.Paye), pc = a > 0 ? Math.min(100, Math.round(100 * pa / a)) : 0;
+        tot.alloue += a; tot.engage += e; tot.paye += pa; detail++;
+        lignes.push('<li><span class="sp-volet__nom">' + nom + '</span><span class="fr-text--xs">' + euros(a) + ' alloués · ' + euros(e) + ' engagés' + (a > 0 && e > a ? ' · <strong>au-delà de l\'enveloppe</strong>' : '') + '</span>' +
+          '<span class="sp-jauge" aria-hidden="true"><span style="width:' + pc + '%"></span></span><span class="fr-text--xs">' + (a > 0 ? pc + ' % payé' : 'Sans enveloppe') + '</span></li>');
+      } else if (b.Public_montant !== undefined && b.Public_montant !== null && !censure(b.Public_montant)) {
+        // Hors de l'équipe : seulement ce que le budget communique.
+        var m = chiffre(b.Public_montant), r = chiffre(b.Public_realise), pr = m > 0 ? Math.min(100, Math.round(100 * r / m)) : 0;
+        lignes.push('<li><span class="sp-volet__nom">' + nom + '</span><span class="fr-text--xs">' + euros(m) + ' mobilisés (montant communiqué)</span>' +
+          '<span class="sp-jauge" aria-hidden="true"><span style="width:' + pr + '%"></span></span><span class="fr-text--xs">' + (m > 0 ? pr + ' % réalisé' : '') + '</span></li>');
+      }
+    });
+    if (!lignes.length) return '';
+    return '<section class="sp-synthese-volets sp-synthese-budget" aria-label="Budget du projet"><h3 class="fr-h6">Budget du projet</h3>' +
+      (detail > 1 ? '<p class="fr-text--sm">' + euros(tot.alloue) + ' alloués, ' + euros(tot.engage) + ' engagés, ' + euros(tot.paye) + ' payés sur les ' + detail + ' budgets dont vous faites partie de l\'équipe.</p>' : '') +
+      '<ul class="sp-budgets__resume">' + lignes.join('') + '</ul>' +
+      '<p class="fr-text--xs">Lecture seule. Le détail et la saisie se font dans le suivi budgétaire (widget grist-budget).</p></section>';
   }
 
   function info(titre, valeur) {

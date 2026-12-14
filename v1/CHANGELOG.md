@@ -2,6 +2,9 @@
 
 Les adresses `/v1/` ne changent pas : chaque version ajoute ou corrige, sans retirer ce qui existe.
 
+## 2026-12-14 (budget du projet)
+- **Budget du projet** : si le document contient la table `Budgets` de grist-budget, la synthèse d'un projet affiche ses budgets en lecture seule (alloué, engagé, part payée pour l'équipe du budget ; montant communiqué seulement pour les autres). La table n'est jamais créée ni modifiée par cet outil. Sans elle, rien ne change.
+
 ## 2026-12-14 (volets, fiche seule, catalogue)
 - **Volets d'un projet** : nouvelle table `Volets` (nom, description, responsables, membres) et colonne `Actions.Volet`. Dans le plan d'action : volets avec leur avancement, ajout et modification, filtre par volet, liste rangée par volet, volet indiqué au kanban ; dans la Synthèse : qui fait quoi, avancement et retards par volet. Supprimer un volet garde ses actions.
 - **Écriture réservée par volet** : seuls les responsables et les membres d'un volet (et les porteurs) modifient ses actions ; tout le monde les voit. Appliqué par Grist (formule `Actions.Contributeurs`) ; le widget l'indique sur les actions concernées.

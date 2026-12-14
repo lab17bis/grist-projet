@@ -171,6 +171,8 @@ Plusieurs outils de la même famille peuvent travailler dans un même document G
 
 Ce que fait cet outil : Il crée `Personnes`, `Structures` et `Comptes` si elles manquent. Si `Personnes` ou `Structures` existent déjà, il les reprend et leur ajoute seulement ses colonnes (`Role`, `Email_saisi`…). Si `Email` est une colonne saisie et non une formule, il la garde telle quelle. Une personne ajoutée depuis le formulaire projet reçoit alors son adresse dans `Email`, comme dans l'annuaire. Il ne crée jamais la table `Reunions` : s'il la trouve (créée par grist-reunion), Réglages > Rendez-vous propose d'y ajouter les colonnes `Projet` et `Notes`, puis la fiche d'un projet gagne un onglet « Rendez-vous » (objet, date, heure, participants, notes ; ajout, modification, suppression). Supprimer un rendez-vous supprime aussi, s'ils existent, l'ordre du jour, les décisions et les actions de cette réunion.
 
+**Budget** (facultatif) : si le document contient la table `Budgets` de [grist-budget](https://github.com/lab17bis/grist-budget), la synthèse d'un projet gagne un bloc « Budget du projet », en lecture seule : pour chaque budget rattaché au projet, le montant alloué, l'engagé et la part payée quand la personne fait partie de l'équipe du budget, sinon seulement le montant que le budget communique. Ce sont les règles d'accès de grist-budget qui en décident ; cet outil ne crée ni ne modifie jamais la table `Budgets`. Les porteurs d'un projet et les responsables d'un volet font partie de l'équipe des budgets qui y sont rattachés.
+
 **Passerelles** (facultatives) : dans l'onglet *Rendez-vous*, les décisions et les actions prises dans l'outil Réunions s'affichent sous chaque réunion rattachée au projet, sans être recopiées. Une action de réunion reportée dans le plan d'action (depuis grist-reunion) y porte la mention de la réunion. Une proposition retenue dans grist-consultation peut créer un projet : l'origine « Idée issue d'une consultation » est proposée par défaut.
 
 ## Espaces clés en main
@@ -191,6 +193,8 @@ Ce widget est déjà assemblé, avec d'autres, dans des **espaces** : des docume
 - [grist-annuaire](https://github.com/lab17bis/grist-annuaire) : annuaire des personnes et des structures d'un document : recherche, fiches, doublons, import, protection des données.
 - [grist-carte](https://github.com/lab17bis/grist-carte) : carte interactive des lignes d'une table, au fond de l'IGN.
 - [grist-graphe](https://github.com/lab17bis/grist-graphe) : cartographie des acteurs et de leurs liens.
+- [grist-budget](https://github.com/lab17bis/grist-budget) : suivi budgétaire d'un projet ou d'un volet, avec une communication publique sans le détail.
+- [grist-acces](https://github.com/lab17bis/grist-acces) : qui peut lire quoi dans un document, gestion des règles d'accès et des rôles.
 
 Les widgets qui ont un en-tête et un pied de page partagent les mêmes réglages.
 
