@@ -26,7 +26,7 @@ with sync_playwright() as p:
     # 2. Réglages : masquer Mission et Objectifs, ajouter « Livrable final » et un choix
     pg.goto(BASE + "/#/")
     pg.wait_for_selector(".sp-cartes")
-    pg.locator("label.fr-label", has_text="Réglages").first.click()
+    pg.locator("label.fr-label", has_text="Réglages").first.click(); pg.locator(".cl-sous label", has_text="Fiche projet").click()
     pg.wait_for_selector("[data-champ-masque=Mission]")
     pg.click("label[for=rg-masque-Mission]")
     pg.click("label[for=rg-masque-Objectifs]")

@@ -13,7 +13,7 @@ def ok(nom, cond, detail=""):
 def reglages(pg):
     pg.goto(BASE + "/#/")
     pg.wait_for_selector(".sp-cartes")
-    pg.locator("label.fr-label", has_text="Réglages").first.click()
+    pg.locator("label.fr-label", has_text="Réglages").first.click(); pg.locator(".cl-sous label", has_text="Fiche projet").click()
     pg.wait_for_selector("#nc-existante")
 
 
@@ -43,6 +43,7 @@ with sync_playwright() as p:
     pg.click("label[for=rg-car-Livrables_attendus]")
 
     # (a) champ d'origine sur la carte ; (b) filtres
+    pg.locator(".cl-sous label", has_text="Banque").click()
     pg.click("label[for=rg-carte-Thematiques]")
     pg.click("label[for=rg-filtre-Thematiques]")
     pg.click("label[for=rg-filtre-etat]")

@@ -1015,7 +1015,7 @@
     if (n.type === 'choix' && !choix.length) { refus('Indiquez au moins une valeur possible pour un champ « Choix ».'); return; }
     b.champsPerso.push({ id: id, label: label, type: n.type, aide: String(n.aide || '').trim(), requis: !!n.requis, carte: !!n.carte, choix: n.type === 'choix' ? choix : [] });
     nouveauChamp = { label: '', type: 'court', choix: '', aide: '', requis: false, carte: false };
-    if (configLab) { configLab.rafraichir('reglages'); configLab.modifie(true); configLab.message('info', 'Champ « ' + label + ' » ajouté. Enregistrez les réglages pour créer la colonne dans Grist.'); }
+    if (configLab) { rafraichirReglages(); configLab.modifie(true); configLab.message('info', 'Champ « ' + label + ' » ajouté. Enregistrez les réglages pour créer la colonne dans Grist.'); }
   }
 
   // --- Réglages (propriétaires du document) ---------------------------------
@@ -1033,11 +1033,22 @@
   var COULEURS_REGLABLES = [['phases', 'phases', 'Couleur des phases'], ['etats', 'etats', 'Couleur des états'], ['typesJournal', 'typesJournal', 'Couleur des types de messages']];
 
   var configLab = null;
+  // Les réglages sont répartis en sous-onglets : une modification peut toucher plusieurs d'entre eux.
+  function rafraichirReglages() { if (configLab) ['reglages', 'banque', 'fiche', 'listes'].forEach(function (i) { configLab.rafraichir(i); }); }
   function reglagesPropres() {
     var b = brouillonReglages;
     b.listes = b.listes || {}; b.couleurs = b.couleurs || {};
-    var h = '<div class="cl-panneau"><p class="fr-text--sm">Réservé aux propriétaires du document. Les réglages sont enregistrés dans la description de la colonne <code>' + NOM_COLONNE_CONFIG + '</code> de la table Projets.</p><div class="sp-reglages">' +
-      sectionUsage(b) + '<section><h2 class="fr-h5">Listes de valeurs</h2><p class="fr-text--sm">Une valeur par ligne. À l\'enregistrement, les listes de choix des colonnes Grist sont mises à jour. Renommer une valeur ne modifie pas les projets existants.</p>';
+    return '<div class="cl-panneau"><p class="fr-text--sm">Réservé aux propriétaires du document. Les réglages sont enregistrés dans la description de la colonne <code>' + NOM_COLONNE_CONFIG + '</code> de la table Projets. Les autres sous-onglets règlent la banque, la fiche projet, les listes et les rôles.</p><div class="sp-reglages">' +
+      sectionUsage(b) + sectionAutres(b) + sectionDemonstration(b) + '</div></div>';
+  }
+  // Sous-onglets des réglages : chacun reçoit le même cadre que l'onglet Général.
+  function cadreReglages(contenu) { return '<div class="cl-panneau"><div class="sp-reglages">' + contenu + '</div></div>'; }
+  function reglagesBanque() { var b = brouillonReglages; return cadreReglages(sectionCarte(b) + sectionFiltres(b)); }
+  function reglagesFiche() { var b = brouillonReglages; return cadreReglages(sectionBento(b) + sectionChamps(b) + sectionRdv()); }
+  function reglagesListes() {
+    var b = brouillonReglages;
+    b.listes = b.listes || {}; b.couleurs = b.couleurs || {};
+    var h = '<section><h2 class="fr-h5">Listes de valeurs</h2><p class="fr-text--sm">Une valeur par ligne. À l\'enregistrement, les listes de choix des colonnes Grist sont mises à jour. Renommer une valeur ne modifie pas les projets existants.</p>';
     LISTES_REGLABLES.forEach(function (l) {
       var val = (b.listes[l[0]] && b.listes[l[0]].length ? b.listes[l[0]] : DEFAUTS[l[0]]).join('\n');
       h += '<div class="fr-input-group"><label class="fr-label" for="rg-' + l[0] + '">' + esc(l[1]) + '<span class="fr-hint-text">Colonne ' + l[2] + '.' + l[3] + '</span></label>' +
@@ -1057,12 +1068,15 @@
       });
       h += '</div>';
     });
-    h += '</section>' + sectionChamps(b) + sectionCarte(b) + sectionFiltres(b) + sectionBento(b) + sectionRdv() + '<section><h2 class="fr-h5">Autres réglages</h2>' +
+    return cadreReglages(h + '</section>');
+  }
+  function sectionAutres(b) {
+    return '<section><h2 class="fr-h5">Autres réglages</h2>' +
       '<div class="fr-input-group"><label class="fr-label" for="rg-domaine">Domaine des adresses électroniques<span class="fr-hint-text">Sert à suggérer l\'adresse d\'un collègue (prénom.nom@domaine). Exemple : mon-administration.fr. Vide : pas de suggestion.</span></label>' +
       '<input class="fr-input" id="rg-domaine" data-reglage="domaineCourriel" value="' + esc(b.domaineCourriel || '') + '"></div>' +
       '<div class="fr-input-group"><label class="fr-label" for="rg-jours">Alerte « projet à relancer » après (jours sans activité)</label>' +
       '<input class="fr-input" type="number" min="1" id="rg-jours" data-reglage="joursAlerte" value="' + esc(b.joursAlerte || 60) + '"></div>';
-    return h + '</section>' + sectionDemonstration(b) + '</div></div>';
+      '</section>';
   }
   // Usage : catalogue (vitrine des projets, fiche seule) ou gestion de projet (plan d'action, volets, journal, documents).
   function sectionUsage(b) {
@@ -1126,6 +1140,9 @@
       page: brouillonReglages.page,
       onglets: [
         { id: 'reglages', libelle: 'Général', rendre: function (zone) { zone.innerHTML = reglagesPropres(); } },
+        { id: 'banque', libelle: 'Banque', rendre: function (zone) { zone.innerHTML = reglagesBanque(); } },
+        { id: 'fiche', libelle: 'Fiche projet', rendre: function (zone) { zone.innerHTML = reglagesFiche(); } },
+        { id: 'listes', libelle: 'Listes et couleurs', rendre: function (zone) { zone.innerHTML = reglagesListes(); } },
         { id: 'roles', libelle: 'Rôles', rendre: function (zone) { zone.innerHTML = reglagesRoles(); } }
       ],
       // Aperçu réel : l'outil lui-même, avec les réglages en cours de saisie (même non enregistrés).
@@ -3163,14 +3180,14 @@
       var choisie = sel && colonnesExistantes(brouillonReglages).filter(function (c) { return c.id === sel.value; })[0];
       if (choisie) {
         brouillonReglages.champsPerso = (brouillonReglages.champsPerso || []).concat([{ id: choisie.id, label: choisie.label, type: choisie.type, aide: '', requis: false, carte: false, choix: choisie.choix }]);
-        if (configLab) { configLab.rafraichir('reglages'); configLab.modifie(true); configLab.message('info', 'Colonne « ' + choisie.label + ' » ajoutée à la fiche. Enregistrez les réglages.'); }
+        if (configLab) { rafraichirReglages(); configLab.modifie(true); configLab.message('info', 'Colonne « ' + choisie.label + ' » ajoutée à la fiche. Enregistrez les réglages.'); }
       }
       return;
     }
     if (a === 'activer-rdv') {
       el.disabled = true;
       activerRdv().then(function () {
-        if (configLab) { configLab.rafraichir('reglages'); configLab.message('success', 'Onglet Rendez-vous activé.'); }
+        if (configLab) { rafraichirReglages(); configLab.message('success', 'Onglet Rendez-vous activé.'); }
         rendre();
       }).catch(function (err) { el.disabled = false; if (configLab) configLab.message('error', messageErreur(err)); });
       return;
@@ -3178,7 +3195,7 @@
     if (a === 'retirer-champ-perso' && brouillonReglages) {
       var rid = el.getAttribute('data-id');
       brouillonReglages.champsPerso = (brouillonReglages.champsPerso || []).filter(function (c) { return c.id !== rid; });
-      if (configLab) { configLab.rafraichir('reglages'); configLab.modifie(true); configLab.message('info', 'Champ retiré des réglages. Sa colonne et ses données restent dans Grist.'); }
+      if (configLab) { rafraichirReglages(); configLab.modifie(true); configLab.message('info', 'Champ retiré des réglages. Sa colonne et ses données restent dans Grist.'); }
       return;
     }
     if (a === 'enregistrer-reglages') { enregistrerReglages(); return; }
@@ -3306,7 +3323,7 @@
         if (x) { if (k === 'visible') x.visible = t.checked; else x.taille = t.value; }
         brouillonReglages.bento = lb;
       }
-      if (configLab) { configLab.rafraichir('reglages'); configLab.modifie(true); }
+      if (configLab) { rafraichirReglages(); configLab.modifie(true); }
       return;
     }
     if (t.hasAttribute('data-carte-natif')) {
@@ -3359,7 +3376,7 @@
     var g = t.getAttribute('data-reglage-couleur');
     brouillonReglages.couleurs[g] = brouillonReglages.couleurs[g] || {};
     brouillonReglages.couleurs[g][t.getAttribute('data-valeur')] = t.value;
-    if (configLab) { configLab.rafraichir('reglages'); configLab.modifie(true); }
+    if (configLab) { rafraichirReglages(); configLab.modifie(true); }
   });
   ecoute.addEventListener('click', function (e) {
     var d = e.target.closest('[data-bento-deplacer]');
@@ -3368,14 +3385,14 @@
     if (i < 0 || j < 0 || j >= lb.length) return;
     var tmp = lb[i]; lb[i] = lb[j]; lb[j] = tmp;
     brouillonReglages.bento = lb;
-    if (configLab) { configLab.rafraichir('reglages'); configLab.modifie(true); }
+    if (configLab) { rafraichirReglages(); configLab.modifie(true); }
   });
   ecoute.addEventListener('click', function (e) {
     var b = e.target.closest('[data-reglage-couleur-defaut]');
     if (!b || !brouillonReglages) return;
     var g = b.getAttribute('data-reglage-couleur-defaut');
     if (brouillonReglages.couleurs[g]) delete brouillonReglages.couleurs[g][b.getAttribute('data-valeur')];
-    if (configLab) { configLab.rafraichir('reglages'); configLab.modifie(true); }
+    if (configLab) { rafraichirReglages(); configLab.modifie(true); }
   });
 
   app.addEventListener('dragstart', function (e) {

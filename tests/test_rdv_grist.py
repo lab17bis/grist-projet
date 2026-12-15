@@ -104,7 +104,7 @@ with sync_playwright() as p:
     frame = pg.frame(url=lambda u: u == BASE + "/" or u.startswith(BASE + "/#"))
     frame.evaluate("location.hash = '#/projet/1'"); pg.wait_for_timeout(300)
     ok("A : pas d'onglet Rendez-vous avant branchement", fr.locator("label[for=o-rendezvous]").count() == 0)
-    fr.locator("label.fr-label", has_text="Réglages").first.click()
+    fr.locator("label.fr-label", has_text="Réglages").first.click(); fr.locator(".cl-sous label", has_text="Fiche projet").click()
     fr.locator("[data-action=activer-rdv]").wait_for()
     ok("A : colonne existante proposée, colonne calculée et colonne native exclues",
        "objectifs_livrables" in fr.locator("#nc-existante").inner_text() and "Colonne_vide" in fr.locator("#nc-existante").inner_text() and "Budget_calcule" not in fr.locator("#nc-existante").inner_text()
@@ -134,7 +134,7 @@ with sync_playwright() as p:
     # B. Pas de table Reunions : pas de création, consigne d'installer l'outil Réunions
     t = copy.deepcopy(donnees)
     pg, fr = ouvrir("b", t, copy.deepcopy(base_cols))
-    fr.locator("label.fr-label", has_text="Réglages").first.click()
+    fr.locator("label.fr-label", has_text="Réglages").first.click(); fr.locator(".cl-sous label", has_text="Fiche projet").click()
     fr.locator("#nc-existante").wait_for()
     ok("B : sans table Reunions, pas de bouton, consigne d'installer l'outil Réunions", fr.locator("[data-action=activer-rdv]").count() == 0 and "outil Réunions" in fr.locator("body").inner_text())
     pg.close()

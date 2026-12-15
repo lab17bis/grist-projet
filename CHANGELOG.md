@@ -1,5 +1,8 @@
 # Journal des modifications
 
+## 2026-12-15 (réglages en sous-onglets)
+- Réglages répartis en sous-onglets pour trouver la bonne rubrique plus vite. *Général* regroupe l'essentiel et le réglage *Document de démonstration* ; les autres sous-onglets portent chacun une famille de réglages. Aucun réglage n'est retiré ni renommé : les documents existants gardent leurs valeurs.
+
 ## 2026-12-15 (modèle)
 - Modèle `modele/modele-grist-projet.grist` corrigé : il ouvrait encore l'ancienne adresse `…/grist-projet/suivi-projets/`, qui ne répond plus ; il pointe maintenant vers `…/grist-projet/v1/`. Sa page s'appelle *Éditeur des projets* et le bloc-marque « République française » y est posé.
 
