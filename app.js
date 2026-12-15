@@ -61,7 +61,7 @@
     COULEUR_JOURNAL = Object.assign({}, DEFAUTS.couleursJournal, c.typesJournal || {});
     JOURS_ALERTE = Number(reglages.joursAlerte) > 0 ? Number(reglages.joursAlerte) : 60;
     DOMAINE_COURRIEL = String(reglages.domaineCourriel || '').replace(/^@/, '').trim();
-    var page = Object.assign({ marque: '', titre: 'Suivi des projets', pied: { accessibilite: '' } }, reglages.page || {});
+    var page = Object.assign({ marque: 'République\nfrançaise', titre: 'Suivi des projets', pied: { accessibilite: '' } }, reglages.page || {});
     if (window.PageDSFR) {
       var cible = window.PageDSFR.appliquer(page, { entete: document.getElementById('entete'), pied: document.getElementById('pied'), accueil: '#/' });
       cible.entete.id = 'entete';
@@ -1118,7 +1118,7 @@
     var z = document.getElementById('sp-coque');
     if (configLab || !z || !window.ConfigLab) return;
     brouillonReglages = JSON.parse(JSON.stringify(reglages || {}));
-    brouillonReglages.page = brouillonReglages.page || { marque: '', titre: 'Suivi des projets', pied: { accessibilite: '' } };
+    brouillonReglages.page = brouillonReglages.page || { marque: 'République\nfrançaise', titre: 'Suivi des projets', pied: { accessibilite: '' } };
     configLab = window.ConfigLab.monter(z, {
       nom: 'Widget projet',
       vue: { libelle: 'Projets', element: app },

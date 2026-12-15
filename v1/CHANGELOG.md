@@ -1,5 +1,8 @@
 # Journal des modifications
 
+## 2026-12-15 (bloc-marque par défaut)
+- Bloc-marque « République française » affiché par défaut dès l'installation (en-tête et pied de page). Il se modifie ou se retire dans *En-tête et pied*. Un bloc-marque déjà vidé volontairement reste vide.
+
 ## 2026-12-15 (document de démonstration)
 - Réglage « Document de démonstration » : aucune ligne Comptes ni fiche créée pour la personne qui ouvre le document, auteur fictif sur ce qui est créé, profil fictif choisi pour « Mon travail ». Désactivé par défaut : rien ne change pour les documents existants.
 
