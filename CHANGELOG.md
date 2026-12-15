@@ -1,5 +1,8 @@
 # Journal des modifications
 
+## 2026-12-15 (modèle)
+- Modèle `modele/modele-grist-projet.grist` corrigé : il ouvrait encore l'ancienne adresse `…/grist-projet/suivi-projets/`, qui ne répond plus ; il pointe maintenant vers `…/grist-projet/v1/`. Sa page s'appelle *Éditeur des projets* et le bloc-marque « République française » y est posé.
+
 ## 2026-12-15 (bloc-marque par défaut)
 - Bloc-marque « République française » affiché par défaut dès l'installation (en-tête et pied de page). Il se modifie ou se retire dans *En-tête et pied*. Un bloc-marque déjà vidé volontairement reste vide.
 
