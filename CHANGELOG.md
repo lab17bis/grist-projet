@@ -1,5 +1,8 @@
 # Journal des modifications
 
+## 2026-12-15 (document de démonstration)
+- Réglage « Document de démonstration » : aucune ligne Comptes ni fiche créée pour la personne qui ouvre le document, auteur fictif sur ce qui est créé, profil fictif choisi pour « Mon travail ». Désactivé par défaut : rien ne change pour les documents existants.
+
 Les adresses `/v1/` ne changent pas : chaque version ajoute ou corrige, sans retirer ce qui existe.
 
 ## 2026-12-14 (budget du projet)

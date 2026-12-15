@@ -293,9 +293,37 @@
   // Les règles d'accès de Grist comparent les emails en minuscules : on fait de même.
   function emailDe(ligne) { return ligne && typeof ligne.Email === 'string' ? ligne.Email.trim().toLowerCase() : ''; }
 
+  // Document de démonstration (réglage) : personne n'y est reconnu ni enregistré. On voit l'outil comme une personne
+  // fictive de l'annuaire, sans ligne Comptes ni fiche créée pour la personne connectée.
+  function modeDemonstration() { return !DEMO && !PUBLIC && reglages.demonstration === true; }
+  function profilDemonstration() {
+    var ps = (data.Personnes || []).filter(function (p) { return !p.Archive; });
+    var choisi = ps.filter(function (p) { return p.id === num(reglages.profilDemonstration); })[0];
+    return (choisi || ps[0] || {}).id || null;
+  }
+  // Écritures en document de démonstration : l'auteur enregistré est fictif, jamais l'adresse ni le nom du compte Grist.
+  var AUTEUR_DEMO = 'demonstration@exemple.fr';
+  function anonymiser(actions) {
+    if (!modeDemonstration()) return actions;
+    var nom = etat.moi.profil ? nomPersonne(etat.moi.profil) : 'Démonstration';
+    return actions.map(function (a) {
+      if (a[0] !== 'AddRecord' && a[0] !== 'BulkAddRecord') return a;
+      var t = a[1], n = a[0] === 'BulkAddRecord' ? a[2].length : 0, v = Object.assign({}, a[3]);
+      [['Cree_par', AUTEUR_DEMO], ['Auteur', nom]].forEach(function (c) {
+        if (v[c[0]] !== undefined || !aColonne(t, c[0])) return;
+        v[c[0]] = a[0] === 'BulkAddRecord' ? a[2].map(function () { return c[1]; }) : c[1];
+      });
+      return [a[0], t, a[2], v];
+    });
+  }
+
   function identifierMoi() {
     var m = etat.moi;
     var avant = m.email;
+    if (modeDemonstration()) {
+      m.compte = null; m.email = ''; m.lecture = false; m.profil = profilDemonstration();
+      return;
+    }
     var comptes = (data.Comptes || []).filter(function (c) { return emailDe(c); })
       .sort(function (a, b) { return a.id - b.id; });
     m.compte = comptes[0] || null;
@@ -450,7 +478,7 @@
 
   function ecrire(actions) {
     if (DEMO) return Promise.resolve(ecrireDemo(actions));
-    return grist.docApi.applyUserActions(actions);
+    return grist.docApi.applyUserActions(anonymiser(actions));
   }
 
   function ecrireDemo(actions) {
@@ -518,7 +546,7 @@
   // Grist y inscrit lui-même son email. Un lecteur ne peut pas écrire : refus attendu.
   var compteDemande = false;
   function assurerCompte() {
-    if (etat.moi.compte || compteDemande) return Promise.resolve();
+    if (etat.moi.compte || compteDemande || modeDemonstration()) return Promise.resolve();
     compteDemande = true;
     return ecrire([['AddRecord', 'Comptes', null, {}]])
       .then(function () { return DEMO ? null : charger(); })
@@ -537,6 +565,7 @@
   }
 
   function creerProfilAuto() {
+    if (modeDemonstration()) { rendre(); return; }
     var nom = nomDepuisEmail(etat.moi.email);
     if (!nom || personneProche(nom) || personneParEmail(etat.moi.email)) { rendre(); return; }
     ecrire([['AddRecord', 'Personnes', null, { Nom: nom }]])
@@ -1033,7 +1062,7 @@
       '<input class="fr-input" id="rg-domaine" data-reglage="domaineCourriel" value="' + esc(b.domaineCourriel || '') + '"></div>' +
       '<div class="fr-input-group"><label class="fr-label" for="rg-jours">Alerte « projet à relancer » après (jours sans activité)</label>' +
       '<input class="fr-input" type="number" min="1" id="rg-jours" data-reglage="joursAlerte" value="' + esc(b.joursAlerte || 60) + '"></div>';
-    return h + '</section></div></div>';
+    return h + '</section>' + sectionDemonstration(b) + '</div></div>';
   }
   // Usage : catalogue (vitrine des projets, fiche seule) ou gestion de projet (plan d'action, volets, journal, documents).
   function sectionUsage(b) {
@@ -1046,6 +1075,17 @@
     }).join('') + '</fieldset></section>';
   }
   function modeCatalogue() { return reglages.usage === 'catalogue'; }
+  // Document de démonstration : aucune ligne Comptes ni fiche créée pour qui l'ouvre ; auteur fictif sur ce qui est créé.
+  function sectionDemonstration(b) {
+    var ps = (data.Personnes || []).filter(function (p) { return !p.Archive; });
+    return '<section><h2 class="fr-h5">Document de démonstration</h2>' +
+      '<div class="fr-checkbox-group fr-mb-2w"><input type="checkbox" id="rg-demo" data-reglage-demo' + (b.demonstration === true ? ' checked' : '') + '>' +
+      '<label class="fr-label" for="rg-demo">Ce document sert de démonstration<span class="fr-hint-text">Personne n\'y est reconnu : aucune ligne n\'est ajoutée à Comptes, aucune fiche n\'est créée à partir de l\'adresse de la personne connectée, ' +
+      'et ce qui est créé porte un auteur fictif au lieu de son adresse et de son nom. À réserver à un document de données fictives : les droits par personne ne s\'y appliquent plus dans l\'outil.</span></label></div>' +
+      '<div class="fr-select-group"><label class="fr-label" for="rg-demo-profil">Profil affiché dans la démonstration<span class="fr-hint-text">La personne fictive dont on voit « Mon travail ».</span></label>' +
+      '<select class="fr-select" id="rg-demo-profil" data-reglage-demo-profil><option value="">Première personne de l\'annuaire</option>' +
+      ps.map(function (p) { return '<option value="' + p.id + '"' + (num(b.profilDemonstration) === p.id ? ' selected' : '') + '>' + esc(p.Nom || '') + '</option>'; }).join('') + '</select></div></section>';
+  }
   function reglagesRoles() { return '<div class="cl-panneau sp-reglages">' + sectionRoles() + '</div>'; }
 
   // Rôle « Administration » : voit et gère tous les projets, y compris restreints. Attribué par les propriétaires.
@@ -2212,7 +2252,7 @@
     return '<nav class="sp-nav" aria-label="Vues du suivi"><ul>' + liens.map(function (l) {
       return '<li' + (l[0] === 'profil' ? ' class="sp-nav__profil"' : '') + '><a href="' + l[1] + '"' +
         (l[0] === active ? ' aria-current="page"' : '') + '>' + esc(l[2]) + '</a></li>';
-    }).join('') + '</ul></nav>' + (active === 'profil' ? '' : blocProfilManquant()) + (active === 'banque' ? blocAttributions() : '');
+    }).join('') + '</ul></nav>' + blocDemonstration() + (active === 'profil' ? '' : blocProfilManquant()) + (active === 'banque' ? blocAttributions() : '');
   }
 
   // Projets où la personne connectée a été désignée et qu'on ne lui a pas encore signalés.
@@ -2250,6 +2290,13 @@
 
   function monRole(p) {
     return liste(p.Porteurs).map(num).indexOf(etat.moi.profil) !== -1 ? 'porteur' : 'équipe projet';
+  }
+
+  function blocDemonstration() {
+    if (!modeDemonstration()) return '';
+    var nom = etat.moi.profil ? nomPersonne(etat.moi.profil) : '';
+    return '<div class="fr-notice fr-notice--info sp-notice"><div class="fr-container"><div class="fr-notice__body"><p class="fr-notice__title">Document de démonstration : ' +
+      'aucun compte ni profil n\'est enregistré pour vous.' + (nom ? ' Vous voyez l\'outil comme « ' + esc(nom) + ' », personne fictive.' : '') + '</p></div></div></div>';
   }
 
   function profilManquant() { return !!(etat.moi.email && !etat.moi.profil && !etat.moi.lecture); }
@@ -3267,6 +3314,16 @@
       var lc = (brouillonReglages.carteChamps || []).filter(function (x) { return x !== cn; });
       if (t.checked) lc.push(cn);
       brouillonReglages.carteChamps = lc;
+      if (configLab) configLab.modifie(true);
+      return;
+    }
+    if (t.hasAttribute('data-reglage-demo')) {
+      if (t.checked) brouillonReglages.demonstration = true; else delete brouillonReglages.demonstration;
+      if (configLab) configLab.modifie(true);
+      return;
+    }
+    if (t.hasAttribute('data-reglage-demo-profil')) {
+      if (t.value) brouillonReglages.profilDemonstration = num(t.value); else delete brouillonReglages.profilDemonstration;
       if (configLab) configLab.modifie(true);
       return;
     }
