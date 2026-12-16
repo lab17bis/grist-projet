@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 2026-12-16 (vue d'ensemble)
+- Calendrier des projets : un bouton *Voir les phases* déplie, sous le projet, sa chronologie du plan d'action (même présentation que l'onglet *Plan d'action › Chronologie*).
+- Kanban des projets : choix des colonnes *Par phase* ou *Par état*. Le glisser-déposer et les boutons modifient la colonne choisie (phase ou état), avec les mêmes droits qu'avant.
+- Nouveau test : `tests/test_pilotage_phases.py`.
+
 ## 2026-12-15 (Correctif éditeur de page)
 - Éditeur de page (bloc-marque, boutons, pied) : un clic sur un bouton n'est plus perdu quand un champ de saisie d'image vient de perdre le focus
 

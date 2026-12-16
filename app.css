@@ -391,3 +391,8 @@ body {
   .sp-volets__resume li, .sp-budgets__resume li { grid-template-columns: 1fr; gap: .25rem; }
 }
 .sp-plan__modes { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem 2rem; }
+
+/* Calendrier des projets : phases (chronologie du plan d'action) dépliées sous la ligne du projet */
+.sp-gantt__phases { margin-top: .25rem; }
+.sp-gantt__detail { border-bottom: 1px solid var(--border-default-grey); padding: .5rem 0 .75rem 1rem; background: var(--background-alt-blue-france); }
+.sp-gantt__detail .sp-gantt { min-width: 36rem; }

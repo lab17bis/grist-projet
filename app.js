@@ -95,7 +95,7 @@
     editionVolet: null,  // { projet, id } : volet en cours d'ajout (id nul) ou de modification
     filtreVolet: {},     // projet -> volet affiché dans le plan d'action ('' tous, 'aucun' hors volet)
     editionRdv: null,    // rendez-vous dont le formulaire de modification est ouvert
-    pilotage: { structure: '', archives: false },
+    pilotage: { structure: '', archives: false, kanban: 'Phase', ouverts: {} },
     form: null,          // valeurs du formulaire projet en cours d'édition
     formCle: null,       // route qui a initialisé le formulaire
     brouillons: {},      // saisies des petits formulaires (action, journal, document)
@@ -2548,11 +2548,15 @@
         : '<span class="sp-gantt__barre ' + (it.classe || '') + '" style="left:' + pct(a) + '%;width:' +
           Math.max(0.8, 100 * (b - a + 86400) / duree).toFixed(3) + '%"></span>';
       var lib = it.lien ? '<a href="' + esc(it.lien) + '">' + esc(it.libelle) + '</a>' : esc(it.libelle);
+      var ouvert = !!(it.cle && etat.pilotage.ouverts[it.cle]);
+      var bouton = it.detail ? '<button type="button" class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline sp-gantt__phases" data-action="calendrier-phases" data-cle="' + esc(it.cle) +
+        '" aria-expanded="' + (ouvert ? 'true' : 'false') + '">' + (ouvert ? 'Masquer les phases' : 'Voir les phases') + '</button>' : '';
+      var detail = it.detail && ouvert ? '<div class="sp-gantt__detail" role="row"><div role="cell">' + it.detail() + '</div></div>' : '';
       return '<div class="sp-gantt__ligne" role="row">' +
         '<div class="sp-gantt__libelle" role="rowheader"' + (it.niveau ? ' style="--sp-niveau:' + it.niveau + '"' : '') + '>' + (it.jalon ? '<span class="sp-losange" aria-hidden="true"></span>' : '') + lib +
-        '<span class="sp-gantt__meta">' + esc([it.meta, periode].filter(Boolean).join(' · ')) + '</span></div>' +
+        '<span class="sp-gantt__meta">' + esc([it.meta, periode].filter(Boolean).join(' · ')) + '</span>' + bouton + '</div>' +
         '<div class="sp-gantt__piste" role="cell" title="' + esc(periode) + '">' + repere + forme +
-        '<span class="fr-sr-only">' + esc(periode) + '</span></div></div>';
+        '<span class="fr-sr-only">' + esc(periode) + '</span></div></div>' + detail;
     }).join('');
 
     return '<div class="sp-defile"><div class="sp-gantt" role="table" aria-label="' + esc(titre) + '">' +
@@ -2877,14 +2881,16 @@
 
     html += blocJalonsEtAlertes(actifs);
 
-    // Projets par phase
-    var colonnes = f.archives ? PHASES : PHASES.filter(function (ph) { return ph !== 'Clos'; });
-    html += '<h2 class="fr-h5 sp-pil-titre" id="sp-pil-phases">Projets par phase</h2>' +
-      '<p class="fr-hint-text">Déplacer une carte change la phase du projet. Seuls ses porteurs et les administrateurs peuvent le faire.</p>' +
-      kanban(colonnes, projets.map(function (p) { return Object.assign({ _colonne: p.Phase || 'Idée' }, p); }), 'Projets', 'Phase', function (p) {
+    // Projets par phase ou par état, au choix
+    var parEtat = f.kanban === 'Etat';
+    var colonnes = parEtat ? ETATS.filter(function (e) { return f.archives || (e !== 'Terminé' && e !== 'Abandonné'); }) : (f.archives ? PHASES : PHASES.filter(function (ph) { return ph !== 'Clos'; }));
+    html += '<h2 class="fr-h5 sp-pil-titre" id="sp-pil-phases">Projets par ' + (parEtat ? 'état' : 'phase') + '</h2>' +
+      selecteurMode('kanban-projets', parEtat ? 'Etat' : 'Phase', [['Phase', 'Par phase'], ['Etat', 'Par état']], 'Colonnes du kanban') +
+      '<p class="fr-hint-text">Déplacer une carte change ' + (parEtat ? "l'état" : 'la phase') + ' du projet. Seuls ses porteurs et les administrateurs peuvent le faire.</p>' +
+      kanban(colonnes, projets.map(function (p) { return Object.assign({ _colonne: (parEtat ? p.Etat || 'En cours' : p.Phase || 'Idée') }, p); }), 'Projets', parEtat ? 'Etat' : 'Phase', function (p) {
         return '<p class="sp-ticket__titre"><a href="#/projet/' + p.id + '">' + esc(p.Titre || 'Projet sans titre') + '</a></p>' +
           '<p class="sp-ticket__meta">' + esc(libelleStructure(p.Structure_porteuse)) + '</p>' +
-          '<ul class="sp-badges">' + '<li>' + badge(p.Etat, COULEUR_ETAT[p.Etat]) + '</li>' +
+          '<ul class="sp-badges">' + '<li>' + (parEtat ? badge(p.Phase || 'Idée', 'blue-ecume') : badge(p.Etat, COULEUR_ETAT[p.Etat])) + '</li>' +
           (p.Visibilite === 'Restreint' ? '<li>' + badge('Restreint', 'orange-terre-battue') + '</li>' : '') +
           (p.Visibilite === 'Fiche seule' ? '<li>' + badge('Fiche seule', 'beige-gris-galet') + '</li>' : '') + '</ul>';
       });
@@ -2894,7 +2900,12 @@
       gantt(projets.map(function (p) {
         return {
           libelle: p.Titre || 'Projet sans titre', lien: '#/projet/' + p.id, meta: libelleStructure(p.Structure_porteuse),
-          debut: p.Date_debut, fin: p.Echeance, classe: 'sp-barre--' + classeEtat(p.Etat)
+          debut: p.Date_debut, fin: p.Echeance, classe: 'sp-barre--' + classeEtat(p.Etat),
+          cle: 'p' + p.id,
+          detail: function () {
+            var as = actionsDu(p.id);
+            return as.length ? chronologieActions(as) : '<p class="sp-vide">Aucune action planifiée dans ce projet.</p>';
+          }
         };
       }), 'Calendrier des projets');
 
@@ -3276,6 +3287,12 @@
       try { localStorage.setItem(cleVus(), JSON.stringify(etat.vus)); } catch (err) { /* stockage indisponible */ }
       rendre();
     }
+    else if (a === 'calendrier-phases') {
+      var cph = el.getAttribute('data-cle');
+      if (etat.pilotage.ouverts[cph]) delete etat.pilotage.ouverts[cph]; else etat.pilotage.ouverts[cph] = true;
+      rendre();
+      var bph = app.querySelector('[data-action="calendrier-phases"][data-cle="' + cph + '"]'); if (bph) bph.focus();
+    }
     else if (a === 'pas-moi') { etat.pasMoi = num(el.getAttribute('data-id')); rendre(); }
     else if (a === 'annuler-pas-moi') { etat.pasMoi = null; rendre(); }
     else if (a === 'confirmer-pas-moi') { pasMoi(num(el.getAttribute('data-id'))); }
@@ -3285,15 +3302,15 @@
   });
 
   // Tables et champs qu'un déplacement de carte a le droit de modifier.
-  var DEPLACEMENTS = { 'Actions': 'Etat', 'Projets': 'Phase' };
+  var DEPLACEMENTS = { 'Actions': ['Etat'], 'Projets': ['Phase', 'Etat'] };
 
   function deplacer(table, id, champ, valeur) {
-    if (DEPLACEMENTS[table] !== champ || !id) return;
+    if (!DEPLACEMENTS[table] || DEPLACEMENTS[table].indexOf(champ) < 0 || !id) return;
     var ligne = idx[table] && idx[table][id];
     if (!ligne || ligne[champ] === valeur) return;
     var champs = {};
     champs[champ] = valeur;
-    executer([['UpdateRecord', table, id, champs]], (table === 'Projets' ? 'Phase' : 'État') + ' mis à jour : ' + valeur + '.');
+    executer([['UpdateRecord', table, id, champs]], (champ === 'Phase' ? 'Phase' : 'État') + ' mis à jour : ' + valeur + '.');
   }
 
   // Glisser-déposer des cartes de kanban
@@ -3479,7 +3496,8 @@
     } else if (el.hasAttribute('data-volet-reserve')) {
       brouillon(el.getAttribute('data-volet-reserve')).Ecriture_reservee = el.checked;
     } else if (el.hasAttribute('data-mode')) {
-      etat.modePlan = el.value; etat.suppression = null; rendre();
+      if (el.getAttribute('data-mode') === 'kanban-projets') { etat.pilotage.kanban = el.value === 'Etat' ? 'Etat' : 'Phase'; rendre(); }
+      else { etat.modePlan = el.value; etat.suppression = null; rendre(); }
     } else if (el.hasAttribute('data-onglet')) {
       etat.onglet = el.value; etat.alerte = null; etat.suppression = null; rendre();
     } else if (el.hasAttribute('data-ajout-multiple') && el.value) {
