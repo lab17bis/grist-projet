@@ -1,5 +1,8 @@
 # Journal des modifications
 
+## 2026-12-18 (détail du compteur de visites)
+- Compteur de visites : `commun/visites.js` recopié (nouvel appel facultatif `VisitesLab.evenement()` pour compter une action sur un élément ; colonnes `Action` et `Element` de la table `Visites`, ajoutées par le bouton *Activer le suivi détaillé* de l'onglet Statistiques ; un document sans ces colonnes continue de fonctionner tel quel). Cet outil ne compte aucun élément : rien ne change pour lui ; la case du détail se règle dans l'onglet Statistiques quand il en a un.
+
 ## 2026-12-16 (vue d'ensemble)
 - Calendrier des projets : un bouton *Voir les phases* déplie, sous le projet, sa chronologie du plan d'action (même présentation que l'onglet *Plan d'action › Chronologie*).
 - Kanban des projets : choix des colonnes *Par phase* ou *Par état*. Le glisser-déposer et les boutons modifient la colonne choisie (phase ou état), avec les mêmes droits qu'avant.
