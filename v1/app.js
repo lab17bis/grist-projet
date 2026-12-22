@@ -1560,9 +1560,9 @@
     }
     var seul = estPorteur && porteurs.length === 1;
     var texte = estPorteur && !seul
-      ? 'Vous serez retiré(e) des porteurs et de l\'équipe. Un message sera laissé au journal du projet.'
+      ? 'Votre nom sera retiré des porteurs et de l\'équipe. Un message sera laissé au journal du projet.'
       : 'Un message sera laissé au journal pour que ' + (seul ? 'l\'administrateur' : 'un porteur') + ' vous retire du projet.';
-    return '<div class="fr-alert fr-alert--warning sp-alerte"><h3 class="fr-alert__title">Vous n\'êtes pas concerné(e) par ce projet ?</h3>' +
+    return '<div class="fr-alert fr-alert--warning sp-alerte"><h3 class="fr-alert__title">Ce projet ne vous concerne pas ?</h3>' +
       '<p>' + texte + '</p><ul class="fr-btns-group fr-btns-group--inline-sm fr-btns-group--sm fr-mt-1w">' +
       '<li><button class="fr-btn fr-btn--sm" data-action="confirmer-pas-moi" data-id="' + p.id + '">Confirmer</button></li>' +
       '<li><button class="fr-btn fr-btn--sm fr-btn--tertiary" data-action="annuler-pas-moi">Annuler</button></li></ul></div>';
@@ -1576,8 +1576,8 @@
     var porteurs = liste(p.Porteurs).map(num);
     var retrait = porteurs.indexOf(moi) !== -1 && porteurs.length > 1;
     var message = retrait
-      ? nom + ' s\'est retiré(e) du projet : désigné(e) par erreur.'
-      : nom + ' signale avoir été désigné(e) par erreur dans ce projet. Merci de le/la retirer de la fiche.';
+      ? nom + ' a quitté le projet : ajout fait par erreur.'
+      : nom + ' signale un ajout fait par erreur dans ce projet. Merci de retirer ce nom de la fiche.';
     etat.pasMoi = null;
     etat.alerte = null;
     // Le message d'abord : une fois retirée, la personne n'a plus le droit d'écrire au journal.
@@ -1589,7 +1589,7 @@
       })
       .then(function () { return DEMO ? null : charger(); })
       .then(function () {
-        etat.alerte = { type: 'success', texte: retrait ? 'Vous avez été retiré(e) du projet.' :
+        etat.alerte = { type: 'success', texte: retrait ? 'Votre nom a été retiré du projet.' :
           'Votre signalement est inscrit au journal du projet.' + (contactAdmin() ? ' Vous pouvez aussi écrire à ' + contactAdmin() + '.' : '') };
         if (!idx.Projets[id]) location.hash = '#/'; else rendre();
       })
@@ -2292,8 +2292,8 @@
     var vus = projetsVus();
     var nouveaux = mesProjets().filter(function (p) { return vus.indexOf(p.id) === -1; });
     if (!nouveaux.length) return '';
-    return '<div class="fr-alert fr-alert--info sp-alerte"><h2 class="fr-alert__title">Vous avez été désigné(e) dans ' +
-      (nouveaux.length > 1 ? nouveaux.length + ' projets' : 'un projet') + '</h2><ul>' +
+    return '<div class="fr-alert fr-alert--info sp-alerte"><h2 class="fr-alert__title">Vous faites désormais partie de ' +
+      (nouveaux.length > 1 ? nouveaux.length + ' projets' : 'ce projet') + '</h2><ul>' +
       nouveaux.map(function (p) { return '<li><a href="#/projet/' + p.id + '">' + esc(p.Titre || 'Projet sans titre') + '</a> – ' + esc(monRole(p)) + '</li>'; }).join('') +
       '</ul><p>Si ce n\'est pas vous, ouvrez le projet et cliquez sur « Ce n\'est pas moi ».</p>' +
       '<button class="fr-btn fr-btn--sm fr-btn--secondary fr-mt-1w" data-action="vu-attributions">Compris</button></div>';
