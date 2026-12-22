@@ -318,7 +318,7 @@ with sync_playwright() as p:
     ok("pas moi (porteur) : retiré", "retiré" in pg.locator(".fr-alert--success").inner_text()
        and "Camille" not in pg.locator(".sp-infos").inner_text())
     pg.locator("label[for='o-journal']").click()
-    ok("pas moi : message au journal", pg.locator(".sp-journal li:has-text('désigné(e) par erreur')").count() == 1)
+    ok("pas moi : message au journal", pg.locator(".sp-journal li:has-text('ajout fait par erreur')").count() == 1)
 
     # Vue d'ensemble
     pg.goto(BASE + "/#/pilotage")
