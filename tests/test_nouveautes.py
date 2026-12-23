@@ -13,7 +13,7 @@ def ok(nom, cond, detail=""):
 def reglages(pg):
     pg.goto(BASE + "/#/")
     pg.wait_for_selector(".sp-cartes")
-    pg.locator("label.fr-label", has_text="Réglages").first.click(); pg.locator(".cl-sous label", has_text="Fiche projet").click()
+    pg.locator('.cl-onglets button', has_text='Réglages').click(); pg.locator(".cl-sous button", has_text="Fiche projet").click()
     pg.wait_for_selector("#nc-existante")
 
 
@@ -43,13 +43,13 @@ with sync_playwright() as p:
     pg.click("label[for=rg-car-Livrables_attendus]")
 
     # (a) champ d'origine sur la carte ; (b) filtres
-    pg.locator(".cl-sous label", has_text="Banque").click()
+    pg.locator(".cl-sous button", has_text="Banque").click()
     pg.click("label[for=rg-carte-Thematiques]")
     pg.click("label[for=rg-filtre-Thematiques]")
     pg.click("label[for=rg-filtre-etat]")
     pg.click("[data-cl-enregistrer]")
     pg.wait_for_timeout(500)
-    pg.locator(".cl-barre .cl-onglets label", has_text="Aperçu").click()
+    pg.locator(".cl-onglets button", has_text="Aperçu").click()
     pg.wait_for_selector(".sp-cartes")
     txt = pg.inner_text(".sp-cartes")
     ok("carte : thématiques affichées", "Thématiques : Ressources humaines" in txt)
@@ -62,9 +62,9 @@ with sync_playwright() as p:
 
     # (d) onglet Rendez-vous
     pg.goto(BASE + "/#/projet/1")
-    pg.wait_for_selector("label[for=o-rendezvous]")
+    pg.wait_for_selector("[data-action=onglet][data-cible=rendezvous]")
     ok("onglet Rendez-vous avec compteur", "Rendez-vous (2)" in pg.inner_text(".sp-onglets"))
-    pg.click("label[for=o-rendezvous]")
+    pg.click("[data-action=onglet][data-cible=rendezvous]")
     pg.wait_for_selector("form[data-form=rdv]")
     t = pg.inner_text("#sp-app")
     ok("rendez-vous du projet listés", "Point d'étape avec la direction" in t and "Rencontre avec un service accueillant" in t and "Recueil des besoins" not in t)
@@ -88,8 +88,8 @@ with sync_playwright() as p:
     pg.wait_for_selector("text=Rendez-vous (2)")
     ok("rendez-vous supprimé", "Notes corrigées." not in pg.inner_text("#sp-app"))
     pg.goto(BASE + "/#/projet/2")
-    pg.wait_for_selector("label[for=o-rendezvous]")
-    pg.click("label[for=o-rendezvous]")
+    pg.wait_for_selector("[data-action=onglet][data-cible=rendezvous]")
+    pg.click("[data-action=onglet][data-cible=rendezvous]")
     ok("rendez-vous d'un autre projet séparés", "Recueil des besoins" in pg.inner_text("#sp-app") and "Point d'étape" not in pg.inner_text("#sp-app"))
     b.close()
 

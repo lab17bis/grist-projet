@@ -1390,18 +1390,15 @@
       ['journal', 'Journal et notes (' + jour.length + ')'],
       ['documents', 'Documents (' + docs.length + ')']
     ].concat(rdvActif() ? [['rendezvous', 'Rendez-vous (' + rdvDu(id).length + ')']] : []);
-    html += '<fieldset class="fr-segmented fr-segmented--no-legend sp-onglets"><legend class="fr-segmented__legend">Sections de la fiche</legend>' +
-      '<div class="fr-segmented__elements">' + onglets.map(function (o) {
-        return '<div class="fr-segmented__element"><input type="radio" name="sp-onglet" id="o-' + o[0] + '" value="' + o[0] + '" data-onglet' +
-          (etat.onglet === o[0] ? ' checked' : '') + '><label class="fr-label" for="o-' + o[0] + '">' + esc(o[1]) + '</label></div>';
-      }).join('') + '</div></fieldset>';
-
-    if (etat.onglet === 'plan') html += ongletPlan(p, acts);
-    else if (etat.onglet === 'journal') html += ongletJournal(p, jour);
-    else if (etat.onglet === 'documents') html += ongletDocuments(p, docs);
-    else if (etat.onglet === 'rendezvous' && rdvActif()) html += ongletRendezVous(p, rdvDu(id));
-    else html += (PUBLIC || modeCatalogue() ? '' : syntheseProjet(p, acts, jour, docs)) + ongletPresentation(p);
-    return html;
+    var liens = onglets.map(function (o) { return { libelle: o[1], attributs: 'data-action="onglet" data-cible="' + o[0] + '"', actif: etat.onglet === o[0] }; });
+    html += window.NavLab.onglets(liens, { libelle: 'Sections de la fiche', id: 'sp-o', classe: 'sp-onglets' });
+    var contenu;
+    if (etat.onglet === 'plan') contenu = ongletPlan(p, acts);
+    else if (etat.onglet === 'journal') contenu = ongletJournal(p, jour);
+    else if (etat.onglet === 'documents') contenu = ongletDocuments(p, docs);
+    else if (etat.onglet === 'rendezvous' && rdvActif()) contenu = ongletRendezVous(p, rdvDu(id));
+    else contenu = (PUBLIC || modeCatalogue() ? '' : syntheseProjet(p, acts, jour, docs)) + ongletPresentation(p);
+    return html + window.NavLab.panneau('sp-o', liens, contenu);
   }
 
   // Volet Synthèse : où en est le projet, en un coup d'œil, avec un accès direct aux autres volets.
@@ -2277,10 +2274,9 @@
     if (etat.moi.email && !etat.moi.lecture) {
       liens.push(['profil', '#/profil', etat.moi.profil ? 'Mon profil : ' + nomPersonne(etat.moi.profil) : 'Mon profil']);
     }
-    return '<nav class="sp-nav" aria-label="Vues du suivi"><ul>' + liens.map(function (l) {
-      return '<li' + (l[0] === 'profil' ? ' class="sp-nav__profil"' : '') + '><a href="' + l[1] + '"' +
-        (l[0] === active ? ' aria-current="page"' : '') + '>' + esc(l[2]) + '</a></li>';
-    }).join('') + '</ul></nav>' + blocDemonstration() + (active === 'profil' ? '' : blocProfilManquant()) + (active === 'banque' ? blocAttributions() : '');
+    return window.NavLab.nav(liens.map(function (l) {
+      return { libelle: l[2], href: l[1], actif: l[0] === active, classe: l[0] === 'profil' ? 'sp-nav__profil' : '' };
+    }), { libelle: 'Navigation des projets', classe: 'sp-nav' }) + blocDemonstration() + (active === 'profil' ? '' : blocProfilManquant()) + (active === 'banque' ? blocAttributions() : '');
   }
 
   // Projets où la personne connectée a été désignée et qu'on ne lui a pas encore signalés.
@@ -3195,6 +3191,7 @@
     if (!el) return;
     var a = el.getAttribute('data-action');
     if (a === 'aller-section') { var cible = document.getElementById(el.getAttribute('data-cible')); if (cible) { cible.setAttribute('tabindex', '-1'); cible.scrollIntoView({ block: 'start' }); cible.focus({ preventScroll: true }); } return; }
+    if (a === 'onglet') { etat.onglet = el.getAttribute('data-cible'); etat.alerte = null; etat.suppression = null; rendre(); return; }
     if (a === 'aller-onglet') { etat.onglet = el.getAttribute('data-cible'); etat.alerte = null; etat.suppression = null; rendre(); window.scrollTo(0, 0); return; }
     if (a === 'ajouter-champ-perso') { ajouterChampPerso(); return; }
     if (a === 'utiliser-colonne' && brouillonReglages) {
@@ -3509,8 +3506,6 @@
     } else if (el.hasAttribute('data-mode')) {
       if (el.getAttribute('data-mode') === 'kanban-projets') { etat.pilotage.kanban = el.value === 'Etat' ? 'Etat' : 'Phase'; rendre(); }
       else { etat.modePlan = el.value; etat.suppression = null; rendre(); }
-    } else if (el.hasAttribute('data-onglet')) {
-      etat.onglet = el.value; etat.alerte = null; etat.suppression = null; rendre();
     } else if (el.hasAttribute('data-ajout-multiple') && el.value) {
       etat.form[el.getAttribute('data-ajout-multiple')].push(num(el.value));
       rendre();

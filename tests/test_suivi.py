@@ -118,7 +118,7 @@ with sync_playwright() as p:
     # Fiche du projet 1, plan d'action
     pg.goto(BASE + "/#/projet/1")
     pg.wait_for_timeout(300)
-    pg.locator("label[for='o-plan']").click()
+    pg.locator("[data-action=onglet][data-cible=plan]").click()
     pg.wait_for_timeout(200)
     ok("plan : sélecteur liste/kanban/chronologie", pg.locator("input[data-mode='plan']").count() == 3)
     ok("plan : liste en tableau (actions, sous-actions, jalons)", pg.locator(".sp-plan tbody tr:not(.sp-plan__groupe)").count() == 10, pg.locator(".sp-plan tbody tr:not(.sp-plan__groupe)").count())
@@ -201,7 +201,7 @@ with sync_playwright() as p:
     pg.goto(BASE + "/#/projet/1")
     pg.wait_for_timeout(300)
     pg.reload(); pg.wait_for_timeout(1000)
-    pg.locator("label[for='o-plan']").click()
+    pg.locator("[data-action=onglet][data-cible=plan]").click()
     pg.locator("label[for='m-plan-liste']").click()
     pg.wait_for_timeout(200)
     pg.click("[data-action='retro'][data-id='13']")
@@ -233,7 +233,7 @@ with sync_playwright() as p:
     # Projet 3 : action avec seulement une date de fin -> losange, plus un vrai jalon
     pg.goto(BASE + "/#/projet/3")
     pg.wait_for_timeout(300)
-    pg.locator("label[for='o-plan']").click()
+    pg.locator("[data-action=onglet][data-cible=plan]").click()
     pg.wait_for_timeout(200)
     pg.locator("label[for='m-plan-chronologie']").click()
     pg.wait_for_timeout(200)
@@ -242,7 +242,7 @@ with sync_playwright() as p:
     # Journal
     pg.goto(BASE + "/#/projet/1")
     pg.wait_for_timeout(300)
-    pg.locator("label[for='o-journal']").click()
+    pg.locator("[data-action=onglet][data-cible=journal]").click()
     nb = pg.locator(".sp-journal li").count()
     pg.fill("#j-message", "Test automatique du journal")
     pg.click("form[data-form='journal'] button[type='submit']")
@@ -250,7 +250,7 @@ with sync_playwright() as p:
     ok("journal : publication", pg.locator(".sp-journal li").count() == nb + 1)
 
     # Documents
-    pg.locator("label[for='o-documents']").click()
+    pg.locator("[data-action=onglet][data-cible=documents]").click()
     pg.fill("#d-titre", "Doc test")
     pg.fill("#d-lien", "javascript:alert(1)")
     pg.click("form[data-form='document'] button[type='submit']")
@@ -317,7 +317,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     ok("pas moi (porteur) : retiré", "retiré" in pg.locator(".fr-alert--success").inner_text()
        and "Camille" not in pg.locator(".sp-infos").inner_text())
-    pg.locator("label[for='o-journal']").click()
+    pg.locator("[data-action=onglet][data-cible=journal]").click()
     ok("pas moi : message au journal", pg.locator(".sp-journal li:has-text('ajout fait par erreur')").count() == 1)
 
     # Vue d'ensemble
@@ -379,7 +379,7 @@ with sync_playwright() as p:
     frame = pg3.frame(url=lambda u: u == BASE + "/" or u.startswith(BASE + "/#"))
     frame.evaluate("location.hash = '#/projet/1'")
     pg3.wait_for_timeout(300)
-    fr.locator("label[for='o-plan']").click()
+    fr.locator("[data-action=onglet][data-cible=plan]").click()
     fr.locator("label[for='m-plan-kanban']").click()
     pg3.wait_for_timeout(200)
     fr.locator(".sp-colonne[data-drop-valeur='À faire'] .sp-ticket button[data-valeur='En cours']").first.click()

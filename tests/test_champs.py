@@ -26,7 +26,7 @@ with sync_playwright() as p:
     # 2. Réglages : masquer Mission et Objectifs, ajouter « Livrable final » et un choix
     pg.goto(BASE + "/#/")
     pg.wait_for_selector(".sp-cartes")
-    pg.locator("label.fr-label", has_text="Réglages").first.click(); pg.locator(".cl-sous label", has_text="Fiche projet").click()
+    pg.locator('.cl-onglets button', has_text='Réglages').click(); pg.locator(".cl-sous button", has_text="Fiche projet").click()
     pg.wait_for_selector("[data-champ-masque=Mission]")
     pg.click("label[for=rg-masque-Mission]")
     pg.click("label[for=rg-masque-Objectifs]")
@@ -48,11 +48,11 @@ with sync_playwright() as p:
     pg.wait_for_timeout(500)
 
     # 3. aperçu réel
-    pg.locator("label.fr-label", has_text="Aperçu").first.click()
+    pg.locator('.cl-onglets button', has_text='Aperçu').click()
     pg.wait_for_selector(".cl-apercu .sp-cartes")
     ok("aperçu = vraies cartes", pg.locator(".cl-apercu .fr-card").count() >= 2)
     ok("aperçu sans faux exemple", pg.get_by_text("Exemple de projet").count() == 0)
-    pg.locator(".cl-barre .cl-onglets label", has_text="Aperçu").click()
+    pg.locator(".cl-onglets button", has_text="Aperçu").click()
 
     # 4. formulaire : Mission absente, champs perso présents
     pg.goto(BASE + "/#/nouveau")

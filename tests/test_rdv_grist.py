@@ -103,8 +103,8 @@ with sync_playwright() as p:
     pg, fr = ouvrir("a", t, c)
     frame = pg.frame(url=lambda u: u == BASE + "/" or u.startswith(BASE + "/#"))
     frame.evaluate("location.hash = '#/projet/1'"); pg.wait_for_timeout(300)
-    ok("A : pas d'onglet Rendez-vous avant branchement", fr.locator("label[for=o-rendezvous]").count() == 0)
-    fr.locator("label.fr-label", has_text="Réglages").first.click(); fr.locator(".cl-sous label", has_text="Fiche projet").click()
+    ok("A : pas d'onglet Rendez-vous avant branchement", fr.locator("[data-action=onglet][data-cible=rendezvous]").count() == 0)
+    fr.locator('.cl-onglets button', has_text='Réglages').click(); fr.locator(".cl-sous button", has_text="Fiche projet").click()
     fr.locator("[data-action=activer-rdv]").wait_for()
     ok("A : colonne existante proposée, colonne calculée et colonne native exclues",
        "objectifs_livrables" in fr.locator("#nc-existante").inner_text() and "Colonne_vide" in fr.locator("#nc-existante").inner_text() and "Budget_calcule" not in fr.locator("#nc-existante").inner_text()
@@ -121,10 +121,10 @@ with sync_playwright() as p:
     ajoutees = [a[2] for a in acts if a[0] == "AddColumn" and a[1] == "Reunions"]
     ok("A : activation = colonnes Projet et Notes ajoutées à Reunions, rien d'autre", sorted(ajoutees) == ["Notes", "Projet"] and not any(a[0] == "AddTable" for a in acts), ajoutees)
     ok("A : le libellé du projet s'affiche dans la colonne Projet", any(a[0] == "SetDisplayFormula" and a[1] == "Reunions" for a in acts))
-    fr.locator(".cl-barre .cl-onglets label", has_text="Aperçu").click(); pg.wait_for_timeout(300)
+    fr.locator(".cl-onglets button", has_text="Aperçu").click(); pg.wait_for_timeout(300)
     frame.evaluate("location.hash = '#/projet/1'"); pg.wait_for_timeout(400)
-    ok("A : onglet Rendez-vous visible après branchement", fr.locator("label[for=o-rendezvous]").count() == 1)
-    fr.locator("label[for=o-rendezvous]").click()
+    ok("A : onglet Rendez-vous visible après branchement", fr.locator("[data-action=onglet][data-cible=rendezvous]").count() == 1)
+    fr.locator("[data-action=onglet][data-cible=rendezvous]").click()
     fr.locator("#rdv-1-titre").fill("Point avec le référent"); fr.locator("#rdv-1-date").fill("2026-12-10"); fr.locator("#rdv-1-notes").fill("À suivre.")
     fr.locator("form[data-form=rdv] button[type=submit]").click(); pg.wait_for_timeout(600)
     ajout = [a for a in pg.evaluate("window.__ACTIONS__") if a[0] == "AddRecord" and a[1] == "Reunions"]
@@ -134,7 +134,7 @@ with sync_playwright() as p:
     # B. Pas de table Reunions : pas de création, consigne d'installer l'outil Réunions
     t = copy.deepcopy(donnees)
     pg, fr = ouvrir("b", t, copy.deepcopy(base_cols))
-    fr.locator("label.fr-label", has_text="Réglages").first.click(); fr.locator(".cl-sous label", has_text="Fiche projet").click()
+    fr.locator('.cl-onglets button', has_text='Réglages').click(); fr.locator(".cl-sous button", has_text="Fiche projet").click()
     fr.locator("#nc-existante").wait_for()
     ok("B : sans table Reunions, pas de bouton, consigne d'installer l'outil Réunions", fr.locator("[data-action=activer-rdv]").count() == 0 and "outil Réunions" in fr.locator("body").inner_text())
     pg.close()
@@ -153,7 +153,7 @@ with sync_playwright() as p:
     frame = pg.frame(url=lambda u: u == BASE + "/" or u.startswith(BASE + "/#"))
     frame.evaluate("location.hash = '#/projet/1'"); pg.wait_for_timeout(300)
     ok("C : onglet déjà actif, une réunion du projet", "Rendez-vous (1)" in fr.locator(".sp-onglets").inner_text())
-    fr.locator("label[for=o-rendezvous]").click()
+    fr.locator("[data-action=onglet][data-cible=rendezvous]").click()
     x = fr.locator("body").inner_text()
     ok("C : décisions et actions de la réunion affichées dans le rendez-vous, sans recopie", "Décisions de la réunion" in x and "Décision" in x and "Relancer le partenaire" in x)
     fr.locator("[data-action=demander-suppression]").first.click()

@@ -1,6 +1,9 @@
 # Journal des modifications
 
 ## En essai (adresse sans numéro, pas encore dans v1)
+
+- Navigation principale et onglets du DSFR, sur une seule ligne, y compris sur téléphone ; les onglets s'utilisent avec les flèches du clavier et commencent sur la même ligne gauche que le titre.
+- Éditeur : la barre et ses rubriques suivent le DSFR (navigation principale, puis onglets posés sur le panneau) ; « Enregistrer » est centré dans sa ligne ; sur un écran étroit, la navigation passe dessous et défile.
 - Téléphone : les sections d'une fiche défilent sur place, sans élargir la page.
 - Réglages : la pastille montre la couleur de fond réelle de l'étiquette.
 - Champs d'une même rangée alignés, quelle que soit la longueur des libellés et des aides.

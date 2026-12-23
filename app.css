@@ -76,7 +76,7 @@ body {
 
 /* Fiche */
 .sp-fiche-meta { color: var(--text-mention-grey); margin-bottom: 1rem; }
-.sp-onglets { margin: 1.5rem 0; }
+.sp-onglets.sp-onglets { margin-top: 1.5rem; }
 .sp-section { margin-bottom: 2rem; }
 .sp-section h3 { font-size: 1.125rem; margin-bottom: .5rem; }
 .sp-texte { white-space: pre-wrap; }
@@ -133,25 +133,6 @@ body {
 .sp-actions-ligne { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 .sp-alerte { margin-bottom: 1.5rem; }
-
-/* Navigation entre vues */
-.sp-nav { margin-bottom: 1.5rem; border-bottom: 1px solid var(--border-default-grey); }
-.sp-nav ul { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 0; padding: 0; list-style: none; }
-.sp-nav li { margin: 0; padding: 0; }
-.sp-nav a {
-  display: inline-block;
-  padding: .5rem 0;
-  font-weight: 500;
-  color: var(--text-mention-grey);
-  background-image: none;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-}
-.sp-nav a:hover { color: var(--text-title-grey); }
-.sp-nav a[aria-current="page"] {
-  color: var(--text-active-blue-france);
-  border-bottom-color: var(--border-active-blue-france);
-}
 
 .sp-mode { margin-bottom: 1rem; }
 
@@ -397,8 +378,6 @@ body {
 .sp-gantt__detail { border-bottom: 1px solid var(--border-default-grey); padding: .5rem 0 .75rem 1rem; background: var(--background-alt-blue-france); }
 .sp-gantt__detail .sp-gantt { min-width: 36rem; }
 
-/* Téléphone : les sections d'une fiche défilent sur place, sans élargir la page. */
-.sp-onglets { max-width: 100%; overflow-x: auto; }
 /* Champs d'une même rangée alignés sur le bas de leur cadre, bouton compris. */
 .fr-fieldset > .fr-fieldset__element--inline { align-self: flex-end; }
 .sp-ajout.sp-ajout.sp-ajout > * { margin-bottom: 0; }
