@@ -1,8 +1,10 @@
 # Journal des modifications
 
-## Version 2, 2026-12-23
+## 2026-12-24
 
-- Version 2 : une nouvelle adresse, `v2/`. La version 1 reste en service, inchangée. Pour changer, remplacez `v1` par `v2` dans l'adresse du widget ; tables et réglages sont repris tels quels.
+- **Correction importante, règles d'accès** : installé dans un document où grist-annuaire avait déjà posé ses règles, l'outil créait ses tables sans leurs règles, et un projet « Restreint » restait visible de toutes les personnes invitées. Les règles sont maintenant posées dans tous les cas, sans toucher à celles de l'annuaire. Un document déjà concerné affiche un message à ses propriétaires, qui le corrigent d'un clic.
+- Une table `Indicateurs` que vous avez créée pour autre chose n'est jamais modifiée.
+- Prêt pour une future version : quand le dépôt en annonce une, les propriétaires du document peuvent changer de version depuis l'éditeur, sans rien recopier. Rien ne s'affiche pour l'instant.
 - Bilan d'un projet : ce qui a marché, ce qui a été difficile, à refaire autrement, réutilisable. Une case décide s'il est montré dans le catalogue.
 - Indicateurs d'un projet : départ, cible, valeur et date du relevé.
 - Table `Indicateurs` et colonnes de bilan facultatives : proposées aux propriétaires, jamais réclamées.

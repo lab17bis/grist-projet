@@ -69,7 +69,7 @@
     }
   }
   var TABLES = ['Structures', 'Personnes', 'Comptes', 'Parametres', 'Projets', 'Actions', 'Journal', 'Documents', 'Volets'];
-  // Table ajoutée en version 2, facultative : son absence ne gêne rien, elle est seulement proposée au propriétaire.
+  // Table ajoutée après coup, facultative : son absence ne gêne rien, elle est seulement proposée au propriétaire.
   var FACULTATIVES = ['Indicateurs'];
   // Reunions est la table de l'outil Réunions (grist-reunion), partagée : lue si elle existe, jamais créée ici.
   // Decisions et Actions_reunion (grist-reunion) sont lues si elles existent : les décisions et actions des réunions
@@ -249,9 +249,10 @@
     // Le schéma sert à repérer les colonnes manquantes d'une table déjà présente.
     var schema = !PUBLIC ? chargerSchema().catch(function () { return null; }) : null;
     // Règles d'accès : lisibles par les propriétaires seulement ; sert à repérer les règles de sécurité à ajouter.
+    var aclTables = !PUBLIC ? grist.docApi.fetchTable('_grist_ACLResources').then(function (c) { meta.tablesReglees = c.tableId || []; }).catch(function () { meta.tablesReglees = null; }) : null;
     var acl = !PUBLIC ? grist.docApi.fetchTable('_grist_ACLRules').then(function (c) { meta.memosACL = c.id && c.id.length ? lignesDepuisColonnes(c).map(function (r) { return r.memo || ''; }) : null; }) // vide : la personne n'est pas propriétaire
       .catch(function () { meta.memosACL = null; }) : null;
-    return Promise.all([config, schema, acl].concat(TABLES_LUES.map(function (t) {
+    return Promise.all([config, schema, acl, aclTables].concat(TABLES_LUES.map(function (t) {
       // Page publique : ni personnes, ni comptes, ni journal, ni documents, ni actions ne sont lus.
       if (PUBLIC && t !== 'Structures' && t !== 'Projets') { data[t] = []; return Promise.resolve(); }
       return grist.docApi.fetchTable(t)
@@ -656,6 +657,63 @@
       '<li><button type="button" class="fr-btn fr-btn--secondary" data-installer="exemple">Créer les tables avec un exemple fictif</button></li></ul>';
   }
 
+  // Toutes les règles d'accès du modèle, en un seul lot. Sert à l'installation et à la réparation d'un document où elles manquent.
+  // Une table partagée peut déjà avoir ses règles, posées par un autre outil (Personnes, Structures et Comptes par grist-annuaire) :
+  // elles sont gardées, et seules les protections qui manquent (règles qui retirent un droit) y sont ajoutées.
+  function poserRegles(sch) {
+    return Promise.all(['_grist_ACLResources', '_grist_ACLRules', '_grist_Tables', '_grist_Tables_column'].map(function (t) { return grist.docApi.fetchTable(t); })).then(function (m) {
+      var ressources = lignesDepuisColonnes(m[0]), regles = lignesDepuisColonnes(m[1]), tables = lignesDepuisColonnes(m[2]), cols = lignesDepuisColonnes(m[3]);
+      function existe(r) {
+        var t = tables.filter(function (x) { return x.tableId === r.tableId; })[0];
+        return !!t && r.colIds.split(',').every(function (c) { return c === '*' || cols.some(function (x) { return x.parentId === t.id && x.colId === c; }); });
+      }
+      function dansDoc(r) { return ressources.filter(function (y) { return y.tableId === r.tableId && y.colIds === r.colIds; })[0]; }
+      var res = sch.acl.resources.filter(function (r) { return r.tableId && r.tableId !== '*' && existe(r); });
+      var neuves = res.filter(function (r) { return !dansDoc(r); }), carte = {}, ajouts = [];
+      neuves.forEach(function (r, i) { carte[r.id] = -(i + 1); });
+      var maxPos = regles.reduce(function (n, r) { return Math.max(n, r.rulePos || 0); }, 0);
+      // Les règles par défaut du modèle (ressource « toutes les tables ») ne s'appliquent ici
+      // qu'aux tables de l'outil : les autres outils du document gardent leurs propres droits.
+      var globale = sch.acl.resources.filter(function (r) { return r.tableId === '*'; }).map(function (r) { return r.id; });
+      var parTable = neuves.filter(function (r) { return r.colIds === '*'; });
+      sch.acl.rules.filter(function (r) { return r.aclFormula || r.permissionsText || r.userAttributes; }).forEach(function (r) {
+        if (carte[r.resource]) ajouts.push(Object.assign({}, r, { resource: carte[r.resource], rulePos: maxPos + (r.rulePos || 0) }));
+        else if (globale.indexOf(r.resource) >= 0) parTable.forEach(function (t) { ajouts.push(Object.assign({}, r, { resource: carte[t.id], rulePos: maxPos + 1000 + (r.rulePos || 0) })); });
+      });
+      // Gestionnaires de l'annuaire : gardent la main sur les courriels, que l'outil réserve à la personne qui a créé la fiche.
+      var gest = regles.filter(function (r) { return /\.Gestion_annuaire\b/.test(r.aclFormula || '') && /^\+/.test(r.permissionsText || ''); })[0];
+      var courriels = neuves.filter(function (r) { return r.tableId === 'Personnes' && /(^|,)Email/.test(r.colIds); })[0];
+      if (gest && courriels) ajouts.push({ resource: carte[courriels.id], aclFormula: gest.aclFormula, permissionsText: '+RU', rulePos: maxPos + 4.95, memo: 'Gestionnaires de l’annuaire : corrigent les courriels' });
+      // Ressources déjà réglées par un autre outil.
+      res.filter(dansDoc).forEach(function (r) {
+        var la = regles.filter(function (y) { return y.resource === dansDoc(r).id; }).sort(function (a, b) { return (a.rulePos || 0) - (b.rulePos || 0); });
+        var manque = sch.acl.rules.filter(function (n) {
+          return n.resource === r.id && /^-/.test(n.permissionsText || '') && n.aclFormula !== 'True' && !la.some(function (y) { return y.aclFormula === n.aclFormula && y.permissionsText === n.permissionsText; });
+        }).sort(function (a, b) { return a.rulePos - b.rulePos; });
+        // Avant toute règle qui accorde un droit ; celles qui visent les seuls éditeurs, juste avant ce qui est accordé aux éditeurs.
+        [true, false].forEach(function (tous) {
+          var l = manque.filter(function (n) { return /^user\.Access in \[EDITOR\]/.test(n.aclFormula) !== tous; });
+          var k = la.findIndex(function (y) { return /^\+/.test(y.permissionsText || '') && (tous || (/^user\.Access in \[EDITOR/.test(y.aclFormula || '') && !/\.Gestion_annuaire\b/.test(y.aclFormula))); });
+          if (k < 0) k = Math.max(0, la.length - 1);
+          var fin = la[k] ? la[k].rulePos || 0 : maxPos + 1, debut = k > 0 ? la[k - 1].rulePos || 0 : fin - 1;
+          l.forEach(function (n, x) { ajouts.push(Object.assign({}, n, { resource: dansDoc(r).id, rulePos: debut + (fin - debut) * (x + 1) / (l.length + 1) })); });
+        });
+      });
+      var a = [];
+      if (neuves.length) a.push(['BulkAddRecord', '_grist_ACLResources', neuves.map(function (r) { return carte[r.id]; }), { tableId: neuves.map(function (r) { return r.tableId; }), colIds: neuves.map(function (r) { return r.colIds; }) }]);
+      if (ajouts.length) a.push(['BulkAddRecord', '_grist_ACLRules', ajouts.map(function () { return null; }), {
+        resource: ajouts.map(function (r) { return r.resource; }), aclFormula: ajouts.map(function (r) { return r.aclFormula || ''; }),
+        aclFormulaParsed: ajouts.map(function (r) { return r.aclFormulaParsed || ''; }), permissionsText: ajouts.map(function (r) { return r.permissionsText || ''; }),
+        rulePos: ajouts.map(function (r) { return r.rulePos; }), memo: ajouts.map(function (r) { return r.memo || ''; }), userAttributes: ajouts.map(function (r) { return r.userAttributes || ''; })
+      }]);
+      return a.length ? grist.docApi.applyUserActions(a).catch(function (err) {
+        // Le rechargement du document coupe la connexion : ce n'est pas un échec.
+        if (/disposed|closed|disconnect/i.test(String((err && err.message) || err))) return null;
+        throw err;
+      }) : null;
+    });
+  }
+
   function installer(exemple) {
     var sch, ordre, complements = [];
     function metaFraiche() {
@@ -666,7 +724,7 @@
     function opts(c) { return c.widgetOptions ? JSON.stringify(c.widgetOptions) : ''; }
     function estRef(c) { return /^Ref(List)?:/.test(c.type); }
     return fetch('schema.json').then(function (r) { return r.json(); }).then(function (j) {
-      sch = j; ordre = Object.keys(sch.tables).filter(function (t) { return !aTable(t); });
+      sch = sansTablesAutres(j); ordre = Object.keys(sch.tables).filter(function (t) { return !aTable(t); });
       // Tables partagées déjà présentes (Personnes, Structures… créées par un autre outil) :
       // on les garde telles quelles et on ajoute seulement les colonnes qui leur manquent.
       complements = colonnesManquantes(sch);
@@ -767,34 +825,7 @@
       // 5. Règles d'accès du modèle, en dernier et en un seul lot : Grist recharge le document
       //    (et ce widget) dès que les règles changent. Les identifiants négatifs relient
       //    les règles aux ressources créées dans le même lot.
-      return grist.docApi.fetchTable('_grist_ACLResources').then(function (x) {
-        var existantes = lignesDepuisColonnes(x);
-        if (existantes.some(function (r) { return ordre.indexOf(r.tableId) >= 0; })) return null;
-        var res = sch.acl.resources.filter(function (r) { return r.tableId && r.tableId !== '*'; });
-        var carte = { 1: 1 };
-        res.forEach(function (r, i) { carte[r.id] = -(i + 1); });
-        // Les règles par défaut du modèle (ressource « toutes les tables ») ne s'appliquent ici
-        // qu'aux tables de l'outil : les autres outils du document gardent leurs propres droits.
-        var globale = sch.acl.resources.filter(function (r) { return r.tableId === '*'; }).map(function (r) { return r.id; });
-        var parTable = res.filter(function (r) { return r.colIds === '*'; });
-        var regles = [];
-        sch.acl.rules.filter(function (r) { return r.aclFormula || r.permissionsText || r.userAttributes; }).forEach(function (r) {
-          if (globale.indexOf(r.resource) < 0) { regles.push(Object.assign({}, r, { resource: carte[r.resource] || 1 })); return; }
-          parTable.forEach(function (t) { regles.push(Object.assign({}, r, { resource: carte[t.id], rulePos: 1000 + (r.rulePos || 0) })); });
-        });
-        return grist.docApi.applyUserActions([
-          ['BulkAddRecord', '_grist_ACLResources', res.map(function (r, i) { return -(i + 1); }), { tableId: res.map(function (r) { return r.tableId; }), colIds: res.map(function (r) { return r.colIds; }) }],
-          ['BulkAddRecord', '_grist_ACLRules', regles.map(function () { return null; }), {
-            resource: regles.map(function (r) { return r.resource; }), aclFormula: regles.map(function (r) { return r.aclFormula || ''; }),
-            aclFormulaParsed: regles.map(function (r) { return r.aclFormulaParsed || ''; }), permissionsText: regles.map(function (r) { return r.permissionsText || ''; }),
-            rulePos: regles.map(function (r) { return r.rulePos; }), memo: regles.map(function (r) { return r.memo || ''; }), userAttributes: regles.map(function (r) { return r.userAttributes || ''; })
-          }]
-        ]).catch(function (err) {
-          // Le rechargement du document coupe la connexion : ce n'est pas un échec.
-          if (/disposed|closed|disconnect/i.test(String((err && err.message) || err))) return null;
-          throw err;
-        });
-      });
+      return poserRegles(sch);
     }).then(function () {
       etat.alerte = { type: 'success', texte: 'Espace projets installé, avec ses règles d\'accès.' + (exemple ? ' L\'exemple fictif est chargé.' : '') + ' Créez maintenant votre profil.' };
       return charger();
@@ -1605,7 +1636,7 @@
 
   // --- Ce que le projet change : trois indicateurs au plus -------------------------
   var MAX_INDICATEURS = 3;
-  function indicateursActifs() { return DEMO || aTable('Indicateurs') && aColonne('Indicateurs', 'Nom'); }
+  function indicateursActifs() { return DEMO || aTable('Indicateurs') && aColonne('Indicateurs', 'Nom') && !tableAutre('Indicateurs'); }
   function indicateursDu(id) { return (data.Indicateurs || []).filter(function (i) { return num(i.Projet) === id; }).sort(function (a, b) { return a.id - b.id; }); }
   function nombreLu(v) { if (v === null || v === undefined || v === '') return null; var n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')); return isFinite(n) ? n : null; }
   function mesureTexte(v, u) { return v === null ? '—' : v.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + (u ? '\u00a0' + u : ''); }
@@ -2862,6 +2893,16 @@
     return r;
   }
   var schemaCache = null;
+  // Table facultative du même nom, créée dans le document pour autre chose : l'outil n'y ajoute ni colonne ni règle d'accès.
+  function tableAutre(t) { return FACULTATIVES.indexOf(t) >= 0 && meta.lu && aTable(t) && !(aColonne(t, 'Projet') && aColonne(t, 'Cible')); }
+  function sansTablesAutres(sch) {
+    var autres = FACULTATIVES.filter(tableAutre);
+    if (!autres.length) return sch;
+    var tables = {}, res = {};
+    Object.keys(sch.tables).forEach(function (t) { if (autres.indexOf(t) < 0) tables[t] = sch.tables[t]; });
+    var ressources = sch.acl.resources.filter(function (r) { if (autres.indexOf(r.tableId) >= 0) return false; res[r.id] = true; return true; });
+    return Object.assign({}, sch, { tables: tables, acl: Object.assign({}, sch.acl, { resources: ressources, rules: sch.acl.rules.filter(function (r) { return res[r.resource]; }) }) });
+  }
   function chargerSchema() {
     if (schemaCache) return Promise.resolve(schemaCache);
     return fetch('schema.json').then(function (r) { return r.json(); }).then(function (j) { schemaCache = j; return j; });
@@ -2869,8 +2910,10 @@
   // Grist masque la description des colonnes que la personne n'a pas le droit de lire (identifiant vide) : dans ce cas on ne peut pas
   // savoir s'il en manque, et seul un propriétaire, qui voit tout, pourrait les ajouter.
   function colonnesMasquees() { return (meta.colonnes || []).some(function (c) { return !c.colId; }); }
+  // Tables créées sans leurs règles d'accès : installation interrompue, ou faite après un autre outil dans une ancienne version.
+  function reglesAbsentes() { return !DEMO && !PUBLIC && !!meta.memosACL && !!meta.tablesReglees && meta.lu && aTable('Projets') && aTable('Actions') && aTable('Personnes') && meta.tablesReglees.indexOf('Projets') < 0; }
   function miseAJourNecessaire() {
-    return !DEMO && !PUBLIC && meta.lu && !colonnesMasquees() && aTable('Actions') && aTable('Personnes') && (!aColonne('Actions', 'Parent') || !aColonne('Personnes', 'Role') || !aColonne('Projets', 'Admins') ||
+    return reglesAbsentes() || !DEMO && !PUBLIC && meta.lu && !colonnesMasquees() && aTable('Actions') && aTable('Personnes') && (!aColonne('Actions', 'Parent') || !aColonne('Personnes', 'Role') || !aColonne('Projets', 'Admins') ||
       !aTable('Volets') || !aColonne('Actions', 'Volet') || reglesSecuriteManquantes() || reglesVoletsManquantes());
   }
   // Bilan et indicateurs : facultatifs. Proposés à un propriétaire seulement (lui seul lit les règles d'accès), sans rien annoncer aux autres.
@@ -2891,8 +2934,8 @@
   // seul à lire les règles. Ne compte que les règles dont la table et les colonnes existent dans le document.
   function reglesSecuriteManquantes() {
     if (!meta.memosACL || !schemaCache) return false;
-    var res = {}; schemaCache.acl.resources.forEach(function (r) { res[r.id] = r; });
-    return schemaCache.acl.rules.some(function (r) {
+    var sch = sansTablesAutres(schemaCache), res = {}; sch.acl.resources.forEach(function (r) { res[r.id] = r; });
+    return sch.acl.rules.some(function (r) {
       var rs = res[r.resource];
       return r.avant && /jamais lisibles? sans compte/.test(r.memo || '') && rs && aTable(rs.tableId) &&
         rs.colIds.split(',').every(function (c) { return c === '*' || aColonne(rs.tableId, c); }) && meta.memosACL.indexOf(r.memo) < 0;
@@ -2904,7 +2947,7 @@
     if (DEMO || PUBLIC || !meta.lu || !aTable('Projets') || !schemaCache || colonnesMasquees()) return null;
     var tables = TABLES.filter(function (t) { return !aTable(t); });
     // La colonne des réglages est créée au premier enregistrement : elle ne manque pas.
-    var cols = colonnesManquantes(schemaCache).filter(function (m) { return m.c.id !== NOM_COLONNE_CONFIG && !m.c.facultatif; });
+    var cols = colonnesManquantes(sansTablesAutres(schemaCache)).filter(function (m) { return m.c.id !== NOM_COLONNE_CONFIG && !m.c.facultatif; });
     return tables.length || cols.length ? { tables: tables, cols: cols } : null;
   }
   var CONSEIL_RENOMMER = 'Si l\'une de vos colonnes contient déjà cette information sous un autre nom (par exemple <code>Nom</code> au lieu de <code>Titre</code>), renommez-la d\'abord dans Grist avec le nom attendu : ses données seront reprises.';
@@ -2926,14 +2969,15 @@
       '<button type="button" class="fr-btn fr-btn--sm" data-action="completer-document">Compléter le document</button></div></div>';
   }
   function bandeauMiseAJour() {
-    if (!miseAJourNecessaire()) return bandeauComplement() || (nouveautesFacultatives() ? '<div class="fr-notice fr-notice--info sp-notice"><div class="fr-container"><div class="fr-notice__body"><p class="fr-notice__title">Nouveau, facultatif : un bilan à la clôture d\'un projet, et jusqu\'à trois indicateurs par projet. L\'ajout crée six colonnes dans <code>Projets</code> et une table <code>Indicateurs</code>, avec les mêmes règles d\'accès que le projet. Rien n\'est supprimé ni renommé. <button type="button" class="fr-link" data-action="mettre-a-jour">Ajouter au document</button></p></div></div></div>' : '');
+    if (!miseAJourNecessaire()) return bandeauComplement() || (nouveautesFacultatives() ? '<div class="fr-notice fr-notice--info sp-notice"><div class="fr-container"><div class="fr-notice__body"><p class="fr-notice__title">Nouveau, facultatif : un bilan à la clôture d\'un projet, ' + (tableAutre('Indicateurs') ? 'ajouté dans <code>Projets</code> en six colonnes. Votre table <code>Indicateurs</code>, faite pour autre chose, n\'est pas touchée : renommez-la d\'abord dans Grist si vous voulez aussi les indicateurs de projet. ' : 'et jusqu\'à trois indicateurs par projet. L\'ajout crée six colonnes dans <code>Projets</code> et une table <code>Indicateurs</code>, avec les mêmes règles d\'accès que le projet. ') + 'Rien n\'est supprimé ni renommé. <button type="button" class="fr-link" data-action="mettre-a-jour">Ajouter au document</button></p></div></div></div>' : '');
     var seulesRegles = aColonne('Actions', 'Parent') && aColonne('Personnes', 'Role') && aColonne('Projets', 'Admins') && aTable('Volets') && aColonne('Actions', 'Volet') && !reglesVoletsManquantes();
     var volets = !aTable('Volets') || !aColonne('Actions', 'Volet') || reglesVoletsManquantes();
     return '<div class="fr-notice fr-notice--info sp-notice"><div class="fr-container"><div class="fr-notice__body">' +
-      '<p class="fr-notice__title">' + (seulesRegles ? 'Mise à jour de sécurité : si le document est rendu public, les actions, le journal, les documents des projets et les adresses des personnes ne seront plus lisibles sans compte. ' :
+      '<p class="fr-notice__title">' + (reglesAbsentes() ? 'À faire sans attendre : les projets de ce document n\'ont pas de règles d\'accès, un projet « Restreint » y est donc visible de toutes les personnes invitées. La mise à jour pose ces règles, sans toucher à vos données. '
+        : seulesRegles ? 'Mise à jour de sécurité : si le document est rendu public, les actions, le journal, les documents des projets et les adresses des personnes ne seront plus lisibles sans compte. ' :
         volets ? 'Nouvelle version : volets dans les projets (qui fait quoi, actions modifiables par les seuls membres d\'un volet) et visibilité « Fiche seule ». Rien n\'est supprimé ni renommé. '
           : 'Nouvelle version : sous-actions, jalons, dépendances entre actions et rôle « Administration ». ') +
-      'Un propriétaire du document doit la mettre à jour. ' +
+      (reglesAbsentes() ? '' : 'Un propriétaire du document doit la mettre à jour. ') +
       '<button type="button" class="fr-link" data-action="mettre-a-jour">Mettre à jour le document</button></p></div></div></div>';
   }
   function mettreAJour() {
@@ -2944,7 +2988,7 @@
     rendre();
     var nouvelles = [];
     return chargerSchema().then(function (j) {
-      sch = j;
+      sch = sansTablesAutres(j);
       // Tables de l'outil absentes (Volets, ajoutée après coup) : créées avec leurs colonnes simples,
       // puis traitées comme des colonnes manquantes pour les références et les formules.
       nouvelles = TABLES.concat(FACULTATIVES).filter(function (t) { return sch.tables[t] && !aTable(t); });
@@ -3005,6 +3049,7 @@
       return Promise.all([grist.docApi.fetchTable('_grist_ACLResources'), grist.docApi.fetchTable('_grist_ACLRules')]);
     }).then(function (x) {
       // Règles d'accès : en dernier et en un seul lot (Grist recharge le document quand elles changent).
+      if ((x[0].tableId || []).indexOf('Projets') < 0) return poserRegles(sch);
       var ressources = lignesDepuisColonnes(x[0]), regles = lignesDepuisColonnes(x[1]);
       var resSchema = {};
       sch.acl.resources.forEach(function (r) { resSchema[r.id] = r; });

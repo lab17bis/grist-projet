@@ -389,7 +389,7 @@ body {
 .sp-charge__retard { background: var(--background-flat-error); }
 .sp-charge__reste { background: var(--background-action-high-blue-france); }
 
-/* Bilan d'un projet et indicateurs (version 2). */
+/* Bilan d'un projet et indicateurs. */
 .sp-bilan { margin: 0 0 2rem; }
 .sp-bilan__resume { background: var(--background-alt-green-emeraude); box-shadow: inset 4px 0 0 0 var(--border-plain-success); padding: 1rem 1.25rem; }
 .sp-bilan__grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(17rem, 40%)), 1fr)); gap: 1rem 1.5rem; margin-bottom: 1rem; }
