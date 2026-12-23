@@ -175,6 +175,16 @@
     return '<p class="' + cls + '"' + style + '>' + esc(texte) + '</p>';
   }
 
+  // Fond réel d'une étiquette du DSFR, au format #rrggbb, pour que la pastille du réglage montre la couleur en place.
+  function fondEtiquette(couleur) {
+    var e = document.createElement('p');
+    e.className = 'fr-badge' + (couleur ? ' fr-badge--' + couleur : '');
+    document.body.appendChild(e);
+    var c = (getComputedStyle(e).backgroundColor.match(/[\d.]+/g) || [238, 238, 238]).slice(0, 3);
+    e.remove();
+    return '#' + c.map(function (n) { return ('0' + Math.round(Number(n)).toString(16)).slice(-2); }).join('');
+  }
+
   function resumeCourt(t) {
     t = String(t || '').replace(/\s+/g, ' ').trim();
     return t.length > 140 ? t.slice(0, 137).replace(/\s+\S*$/, '') + '…' : t;
@@ -237,7 +247,7 @@
     // Le schéma sert à repérer les colonnes manquantes d'une table déjà présente.
     var schema = !PUBLIC ? chargerSchema().catch(function () { return null; }) : null;
     // Règles d'accès : lisibles par les propriétaires seulement ; sert à repérer les règles de sécurité à ajouter.
-    var acl = !PUBLIC ? grist.docApi.fetchTable('_grist_ACLRules').then(function (c) { meta.memosACL = lignesDepuisColonnes(c).map(function (r) { return r.memo || ''; }); })
+    var acl = !PUBLIC ? grist.docApi.fetchTable('_grist_ACLRules').then(function (c) { meta.memosACL = c.id && c.id.length ? lignesDepuisColonnes(c).map(function (r) { return r.memo || ''; }) : null; }) // vide : la personne n'est pas propriétaire
       .catch(function () { meta.memosACL = null; }) : null;
     return Promise.all([config, schema, acl].concat(TABLES_LUES.map(function (t) {
       // Page publique : ni personnes, ni comptes, ni journal, ni documents, ni actions ne sont lus.
@@ -1061,9 +1071,10 @@
       h += '<h3 class="fr-h6">' + esc(cr[2]) + '</h3><div class="sp-reglages__couleurs">';
       valeurs.forEach(function (v, i) {
         var actuelle = perso[v] || '';
-        h += '<div class="sp-reglages__couleur">' + badge(v, actuelle || (cr[1] === 'phases' ? COULEUR_PHASE[v] : cr[1] === 'etats' ? COULEUR_ETAT[v] : COULEUR_JOURNAL[v]), false) +
+        var montree = actuelle || (cr[1] === 'phases' ? COULEUR_PHASE[v] : cr[1] === 'etats' ? COULEUR_ETAT[v] : COULEUR_JOURNAL[v]);
+        h += '<div class="sp-reglages__couleur">' + badge(v, montree, false) +
           '<label class="fr-sr-only" for="rgc-' + cr[1] + i + '">Couleur de ' + esc(v) + '</label>' +
-          '<input type="color" id="rgc-' + cr[1] + i + '" data-reglage-couleur="' + cr[1] + '" data-valeur="' + esc(v) + '" value="' + esc(/^#/.test(actuelle) ? actuelle : '#000091') + '">' +
+          '<input type="color" id="rgc-' + cr[1] + i + '" data-reglage-couleur="' + cr[1] + '" data-valeur="' + esc(v) + '" value="' + esc(/^#/.test(montree || '') ? montree : fondEtiquette(montree)) + '">' +
           (actuelle ? '<button type="button" class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline" data-reglage-couleur-defaut="' + cr[1] + '" data-valeur="' + esc(v) + '">Par défaut</button>' : '') + '</div>';
       });
       h += '</div>';
@@ -1075,7 +1086,9 @@
       '<div class="fr-input-group"><label class="fr-label" for="rg-domaine">Domaine des adresses électroniques<span class="fr-hint-text">Sert à suggérer l\'adresse d\'un collègue (prénom.nom@domaine). Exemple : mon-administration.fr. Vide : pas de suggestion.</span></label>' +
       '<input class="fr-input" id="rg-domaine" data-reglage="domaineCourriel" value="' + esc(b.domaineCourriel || '') + '"></div>' +
       '<div class="fr-input-group"><label class="fr-label" for="rg-jours">Alerte « projet à relancer » après (jours sans activité)</label>' +
-      '<input class="fr-input" type="number" min="1" id="rg-jours" data-reglage="joursAlerte" value="' + esc(b.joursAlerte || 60) + '"></div>';
+      '<input class="fr-input" type="number" min="1" id="rg-jours" data-reglage="joursAlerte" value="' + esc(b.joursAlerte || 60) + '"></div>' +
+      '<div class="fr-select-group"><label class="fr-label" for="rg-charge">Tableau « Actions par responsable » de la vue d\'ensemble<span class="fr-hint-text">Il montre qui porte le plus d\'actions, et les retards de chacun. À ouvrir à tous seulement si l\'équipe en est d\'accord.</span></label>' +
+      '<select class="fr-select" id="rg-charge" data-reglage="chargeVisible">' + [['', 'Visible des personnes qui administrent le suivi'], ['tous', 'Visible de tous'], ['non', 'Masqué']].map(function (o) { return '<option value="' + o[0] + '"' + ((b.chargeVisible || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
       '</section>';
   }
   // Usage : catalogue (vitrine des projets, fiche seule) ou gestion de projet (plan d'action, volets, journal, documents).
@@ -1299,7 +1312,8 @@
     var html = navigation('banque') + blocAlerte();
     html += '<div class="sp-titre-ligne"><div><h1 class="fr-h3">Banque des projets</h1>' +
       '<p class="fr-mb-0">' + projets.length + ' projet' + (projets.length > 1 ? 's' : '') + ' affiché' + (projets.length > 1 ? 's' : '') + '</p></div>' +
-      (PUBLIC ? '' : '<button class="fr-btn fr-icon-add-line fr-btn--icon-left" data-action="nouveau">Déclarer un projet</button>') + '</div>';
+      '<div class="lab-gestes">' + (projets.length ? window.ExportLab.bouton('projets', { csv: true, imprimer: true }) : '') +
+      (PUBLIC ? '' : '<button class="fr-btn fr-icon-add-line fr-btn--icon-left" data-action="nouveau">Déclarer un projet</button>') + '</div></div>';
 
     html += '<div class="sp-filtres">' +
       '<div class="fr-input-group"><label class="fr-label" for="f-q">Rechercher</label>' +
@@ -1327,6 +1341,18 @@
     html += '<div class="sp-cartes">' + projets.map(carteProjet).join('') + '</div>';
     return html;
   }
+
+  // Export de la liste affichée : mêmes filtres, et seulement les informations visibles sur les cartes.
+  window.ExportLab.definir('projets', {
+    imprimer: function () { window.print(); },
+    csv: function () {
+      var natifs = carteChamps(), perso = champsPerso().filter(function (c) { return c.carte; });
+      return window.ExportLab.csv('projets', [['Projet', 'Phase', 'État', 'Structure', 'Porteurs', 'Échéance', 'Actions faites (%)'].concat(natifs.map(function (c) { return c[1]; }), perso.map(function (c) { return c.label; }))].concat(projetsFiltres().map(function (p) {
+        return [p.Titre || 'Projet sans titre', p.Phase || '', p.Etat || '', cheminDe(p.Structure_porteuse) || '', nomsPersonnes(p.Porteurs) || '', p.Echeance && !masque('Echeance') ? dateTexte(p.Echeance) : '', p.Avancement === null || p.Avancement === undefined ? '' : p.Avancement]
+          .concat(natifs.map(function (c) { return valeurNative(c[0], p) || ''; }), perso.map(function (c) { return valeurPerso(c, p) || ''; }));
+      })));
+    }
+  });
 
   function carteProjet(p) {
     var badges = '<li>' + badge(p.Phase, COULEUR_PHASE[p.Phase]) + '</li><li>' + badge(p.Etat, COULEUR_ETAT[p.Etat]) + '</li>';
@@ -1370,7 +1396,10 @@
       (p.Visibilite === 'Fiche seule' ? '<li>' + badge('Fiche seule', 'beige-gris-galet', false) + '</li>' : '') + '</ul>' +
       '<h1 class="fr-h2">' + esc(p.Titre || 'Projet sans titre') + '</h1>' +
       '<p class="sp-fiche-meta fr-mb-0">' + esc(cheminDe(p.Structure_porteuse) || 'Structure non renseignée') + '</p></div>' +
-      '<a class="fr-btn fr-btn--secondary fr-icon-edit-line fr-btn--icon-left" href="#/projet/' + id + '/modifier">Modifier la fiche</a></div>';
+      (PUBLIC ? '' : '<div class="lab-gestes">' + (modeCatalogue() ? '' : window.ExportLab.bouton('projet', { csv: acts.length ? 'Plan d\'action (CSV)' : false, imprimer: 'Fiche d\'une page (PDF)' })) +
+        '<button type="button" class="fr-btn fr-btn--tertiary" data-action="dupliquer" data-id="' + id + '">Dupliquer</button>') +
+      '<a class="fr-btn fr-btn--secondary fr-icon-edit-line fr-btn--icon-left" href="#/projet/' + id + '/modifier">Modifier la fiche</a>' + (PUBLIC ? '' : '</div>') + '</div>' +
+      (PUBLIC || modeCatalogue() ? '' : fichePapier(p, acts, jour));
 
     if (PUBLIC || modeCatalogue()) etat.onglet = 'presentation';
     var onglets = PUBLIC || modeCatalogue() ? [['presentation', 'Présentation']] : [
@@ -1379,18 +1408,110 @@
       ['journal', 'Journal et notes (' + jour.length + ')'],
       ['documents', 'Documents (' + docs.length + ')']
     ].concat(rdvActif() ? [['rendezvous', 'Rendez-vous (' + rdvDu(id).length + ')']] : []);
-    html += '<fieldset class="fr-segmented fr-segmented--no-legend sp-onglets"><legend class="fr-segmented__legend">Sections de la fiche</legend>' +
-      '<div class="fr-segmented__elements">' + onglets.map(function (o) {
-        return '<div class="fr-segmented__element"><input type="radio" name="sp-onglet" id="o-' + o[0] + '" value="' + o[0] + '" data-onglet' +
-          (etat.onglet === o[0] ? ' checked' : '') + '><label class="fr-label" for="o-' + o[0] + '">' + esc(o[1]) + '</label></div>';
-      }).join('') + '</div></fieldset>';
+    var liens = onglets.map(function (o) { return { libelle: o[1], attributs: 'data-action="onglet" data-cible="' + o[0] + '"', actif: etat.onglet === o[0] }; });
+    html += window.NavLab.onglets(liens, { libelle: 'Sections de la fiche', id: 'sp-o', classe: 'sp-onglets' });
+    var contenu;
+    if (etat.onglet === 'plan') contenu = ongletPlan(p, acts);
+    else if (etat.onglet === 'journal') contenu = ongletJournal(p, jour);
+    else if (etat.onglet === 'documents') contenu = ongletDocuments(p, docs);
+    else if (etat.onglet === 'rendezvous' && rdvActif()) contenu = ongletRendezVous(p, rdvDu(id));
+    else contenu = (PUBLIC || modeCatalogue() ? '' : syntheseProjet(p, acts, jour, docs)) + ongletPresentation(p);
+    return html + window.NavLab.panneau('sp-o', liens, contenu);
+  }
 
-    if (etat.onglet === 'plan') html += ongletPlan(p, acts);
-    else if (etat.onglet === 'journal') html += ongletJournal(p, jour);
-    else if (etat.onglet === 'documents') html += ongletDocuments(p, docs);
-    else if (etat.onglet === 'rendezvous' && rdvActif()) html += ongletRendezVous(p, rdvDu(id));
-    else html += (PUBLIC || modeCatalogue() ? '' : syntheseProjet(p, acts, jour, docs)) + ongletPresentation(p);
-    return html;
+  // Fiche d'une page, pour un comité de pilotage : avancement, dernière nouvelle et ce qui reste à faire. Imprimée seulement.
+  var LIGNES_PAPIER = 14;
+  function fichePapier(p, acts, jour) {
+    var fin = function (a) { return estJalon(a) ? dateJalon(a) : a.Fin; };
+    var ouvertes = acts.filter(function (a) { return !actionFinie(a); }).sort(function (a, b) { return (fin(a) || 9e12) - (fin(b) || 9e12); });
+    var faites = acts.filter(actionFinie).length, retard = ouvertes.filter(actionEnRetard).length, auj = aujourdhuiSec();
+    var prochaine = ouvertes.filter(function (a) { return fin(a) && fin(a) >= auj; })[0];
+    var dernier = jour.slice().sort(function (a, b) { return (b.Cree_le || 0) - (a.Cree_le || 0); })[0];
+    var texte = dernier ? String(dernier.Message || '') : '';
+    function chiffre(n, lib, rouge) { return '<li class="' + (rouge ? 'sp-papier__retard' : '') + '"><strong>' + n + '</strong><span>' + lib + '</span></li>'; }
+    return '<section class="sp-papier" aria-hidden="true"><p class="sp-papier__meta">Fiche éditée le ' + new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) +
+      (cheminDe(p.Structure_porteuse) ? ' · ' + esc(cheminDe(p.Structure_porteuse)) : '') + '</p>' +
+      '<p class="fr-h3 fr-mb-1w">' + esc(p.Titre || 'Projet sans titre') + '</p><ul class="sp-badges"><li>' + badge(p.Phase, COULEUR_PHASE[p.Phase]) + '</li><li>' + badge(p.Etat, COULEUR_ETAT[p.Etat]) + '</li></ul>' +
+      '<p class="fr-h6">Où en est-on</p><ul class="sp-papier__chiffres">' + chiffre(acts.length ? Math.round(100 * faites / acts.length) + ' %' : '—', 'du plan d\'action fait') +
+      chiffre(retard, retard > 1 ? 'actions en retard' : 'action en retard', retard > 0) + chiffre(prochaine ? esc(dateTexte(fin(prochaine))) : '—', 'prochaine échéance') + '</ul>' +
+      '<p class="fr-h6">Dernière nouvelle</p><p>' + (dernier ? esc(dateTexte(dernier.Cree_le)) + (dernier.Type ? ', ' + esc(dernier.Type.toLowerCase()) : '') + ' : ' + esc(texte.slice(0, 400)) + (texte.length > 400 ? '…' : '') : 'Aucune nouvelle au journal.') + '</p>' +
+      '<p class="fr-h6">Ce qui reste à faire</p>' + (ouvertes.length ? '<table class="sp-table"><thead><tr><th>Action</th><th>Responsable</th><th>Fin prévue</th><th>État</th></tr></thead><tbody>' +
+        ouvertes.slice(0, LIGNES_PAPIER).map(function (a) {
+          return '<tr><td>' + (estJalon(a) ? '<strong>Jalon</strong> : ' : '') + esc(a.Intitule || '') + '</td><td>' + esc(nomPersonne(a.Responsable)) + '</td><td>' + esc(dateTexte(fin(a))) + '</td><td>' + (actionEnRetard(a) ? badge('En retard', 'error') : esc(a.Etat || ETATS_ACTION[0])) + '</td></tr>';
+        }).join('') + '</tbody></table>' + (ouvertes.length > LIGNES_PAPIER ? '<p class="sp-papier__meta">Et ' + (ouvertes.length - LIGNES_PAPIER) + ' autre(s), dans le plan d\'action.</p>' : '') : '<p>' + (acts.length ? 'Tout le plan d\'action est fait.' : 'Aucune action au plan d\'action.') + '</p>') + '</section>';
+  }
+  window.ExportLab.definir('projet', {
+    // La classe n'est posée que le temps de cette impression : imprimer un autre onglet depuis le navigateur reste possible.
+    imprimer: function () {
+      document.body.classList.add('sp-imprime-fiche');
+      window.addEventListener('afterprint', function fin() { window.removeEventListener('afterprint', fin); document.body.classList.remove('sp-imprime-fiche'); });
+      window.print();
+    },
+    csv: function () {
+      var p = idx.Projets[route().id];
+      return window.ExportLab.csv('plan ' + (p.Titre || 'projet'), [['Action', 'Type', 'Volet', 'Responsable', 'Début', 'Fin', 'État', 'En retard']].concat(arbreActions(actionsDu(p.id)).map(function (x) {
+        var a = x.a; return [a.Intitule || '', a.Type || 'Action', num(a.Volet) ? nomVolet(a.Volet) : '', nomPersonne(a.Responsable), estJalon(a) ? '' : dateTexte(a.Debut), dateTexte(estJalon(a) ? dateJalon(a) : a.Fin), a.Etat || ETATS_ACTION[0], actionEnRetard(a) ? 'oui' : ''];
+      })));
+    }
+  });
+
+  // Dupliquer un projet : la fiche, les volets et le plan d'action, dates décalées. Journal, documents et avancement restent à l'original.
+  function dupliquerProjet(id) {
+    var p = idx.Projets[id];
+    if (!p) return;
+    var acts = arbreActions(actionsDu(id)).map(function (x) { return x.a; }), volets = voletsActifs() ? voletsDu(id) : [];
+    var dates = acts.reduce(function (l, a) { return l.concat([a.Debut, a.Fin]); }, [p.Date_debut]).filter(Boolean), origine = p.Date_debut || (dates.length ? Math.min.apply(null, dates) : null);
+    window.ErgoLab.modale({
+      titre: 'Dupliquer ce projet', valider: 'Créer le projet',
+      corps: '<div class="fr-input-group"><label class="fr-label" for="du-titre">Titre du nouveau projet</label><input class="fr-input" id="du-titre" name="titre" required value="' + esc((p.Titre || 'Projet') + ' (copie)') + '"></div>' +
+        (origine ? '<div class="fr-input-group"><label class="fr-label" for="du-debut">Date de début<span class="fr-hint-text">' + (acts.length ? (acts.length > 1 ? 'Les ' + acts.length + ' actions et leurs échéances sont décalées' : 'L\'action et son échéance sont décalées') : 'L\'échéance du projet est décalée') + ' d\'autant : l\'original commence le ' + esc(dateTexte(origine)) + '.</span></label>' +
+          '<input class="fr-input" type="date" id="du-debut" name="debut" required value="' + dateVersSaisie(aujourdhuiSec()) + '"></div>' : '') +
+        '<p class="fr-text--sm">Les porteurs, l\'équipe et la visibilité sont repris. Le journal, les documents et l\'avancement ne le sont pas.</p>',
+      surValider: function (f) {
+        var titre = f.elements.titre.value.trim();
+        if (!titre) { window.ErgoLab.erreurs([[f.elements.titre, 'Donnez un titre au projet.']]); return false; }
+        copierProjet(p, titre, origine ? saisieVersDate(f.elements.debut.value) - origine : 0, acts, volets);
+      }
+    });
+  }
+  function copierProjet(p, titre, ecart, acts, volets) {
+    var decale = function (d) { return d ? d + ecart : null; }, nouveau = null, nv = {}, na = {};
+    var tete = {};
+    ['Resume', 'Structure_porteuse', 'Porteurs', 'Equipe', 'Structures_associees', 'Origine', 'Commanditaire', 'Mission', 'Objectifs', 'Thematiques', 'Visibilite'].concat(champsPerso().map(function (c) { return c.id; })).forEach(function (c) { if (p[c] !== undefined) tete[c] = p[c]; });
+    Object.assign(tete, { Titre: titre, Phase: PHASES[0], Etat: ETATS[0], Date_debut: decale(p.Date_debut), Echeance: decale(p.Echeance) });
+    var refs = function (res) { return (res && res.retValues) || []; };
+    etat.alerte = null;
+    ecrire([['AddRecord', 'Projets', null, seulementColonnes('Projets', tete)]]).then(function (res) {
+      nouveau = refs(res)[0];
+      if (!volets.length) return null;
+      return ecrire(volets.map(function (v) {
+        return ['AddRecord', 'Volets', null, seulementColonnes('Volets', { Projet: nouveau, Nom: v.Nom || '', Description: v.Description || '', Responsables: v.Responsables || null, Membres: v.Membres || null, Ecriture_reservee: !!v.Ecriture_reservee, Ordre: v.Ordre || 0 })];
+      })).then(function (r) { refs(r).forEach(function (i, k) { nv[volets[k].id] = i; }); });
+    }).then(function () {
+      if (!acts.length) return null;
+      return ecrire(acts.map(function (a) {
+        return ['AddRecord', 'Actions', null, seulementColonnes('Actions', { Projet: nouveau, Intitule: a.Intitule || '', Type: a.Type || 'Action', Volet: nv[num(a.Volet)] || 0, Responsable: num(a.Responsable), Debut: decale(a.Debut), Fin: decale(a.Fin), Etat: ETATS_ACTION[0], Notes: a.Notes || '' })];
+      })).then(function (r) {
+        refs(r).forEach(function (i, k) { na[acts[k].id] = i; });
+        // Rattachements et dépendances : posés une fois toutes les actions créées.
+        var liens = acts.map(function (a) {
+          var c = {}, deps = liste(a.Depend_de).map(function (d) { return na[num(d)]; }).filter(Boolean);
+          if (na[num(a.Parent)]) c.Parent = na[num(a.Parent)];
+          if (deps.length) c.Depend_de = versListe(deps);
+          c = seulementColonnes('Actions', c);
+          return Object.keys(c).length ? ['UpdateRecord', 'Actions', na[a.id], c] : null;
+        }).filter(Boolean);
+        return liens.length ? ecrire(liens) : null;
+      });
+    }).then(function () {
+      return { type: 'success', texte: 'Projet dupliqué' + (acts.length ? ', avec ' + acts.length + ' action' + (acts.length > 1 ? 's' : '') + ' à faire' : '') + '. Vérifiez les responsables et les dates.' };
+    }, function (err) {
+      return { type: 'error', texte: (nouveau ? 'Le projet est créé, mais son plan d\'action n\'est pas repris en entier. ' : '') + messageErreur(err) };
+    }).then(function (alerte) {
+      return (DEMO ? Promise.resolve() : charger()).then(function () {
+        if (nouveau) { marquerVu(nouveau); etat.onglet = 'presentation'; ficheCourante = nouveau; etat.garderAlerte = location.hash !== '#/projet/' + nouveau; etat.alerte = alerte; aller('#/projet/' + nouveau); } else { etat.alerte = alerte; rendre(); }
+      });
+    }).catch(function (err) { etat.alerte = { type: 'error', texte: messageErreur(err) }; rendre(); });
   }
 
   // Volet Synthèse : où en est le projet, en un coup d'œil, avec un accès direct aux autres volets.
@@ -1823,7 +1944,7 @@
   }
   function enregistrerVolet(vid, pid) {
     var cle = 'volet-' + (vid || 'n' + pid), b = etat.brouillons[cle] || {};
-    if (!String(b.Nom || '').trim()) { etat.alerte = { type: 'error', texte: 'Donnez un nom au volet.' }; rendre(); return; }
+    if (!String(b.Nom || '').trim()) { window.ErgoLab.erreurs([[document.getElementById(cle + '-nom'), 'Donnez un nom au volet.']]); return; }
     var champs = {
       Nom: String(b.Nom).trim(), Description: String(b.Description || '').trim(),
       Responsables: b.Responsables && b.Responsables.length ? versListe(b.Responsables) : null,
@@ -1922,11 +2043,7 @@
 
   function enregistrerAction(aid) {
     var b = etat.brouillons['edit-' + aid] || {};
-    if (!String(b.Intitule || '').trim()) {
-      etat.alerte = { type: 'error', texte: 'Donnez un intitulé à l\'action.' };
-      rendre();
-      return;
-    }
+    if (!String(b.Intitule || '').trim()) { window.ErgoLab.erreurs([[document.getElementById('ed-int-' + aid), 'Donnez un intitulé à l\'action.']]); return; }
     var jalon = b.Type === 'Jalon';
     var deps = (b.Depend_de || []).filter(function (x) { return x !== aid; });
     var champs = seulementColonnes('Actions', {
@@ -2266,10 +2383,9 @@
     if (etat.moi.email && !etat.moi.lecture) {
       liens.push(['profil', '#/profil', etat.moi.profil ? 'Mon profil : ' + nomPersonne(etat.moi.profil) : 'Mon profil']);
     }
-    return '<nav class="sp-nav" aria-label="Vues du suivi"><ul>' + liens.map(function (l) {
-      return '<li' + (l[0] === 'profil' ? ' class="sp-nav__profil"' : '') + '><a href="' + l[1] + '"' +
-        (l[0] === active ? ' aria-current="page"' : '') + '>' + esc(l[2]) + '</a></li>';
-    }).join('') + '</ul></nav>' + blocDemonstration() + (active === 'profil' ? '' : blocProfilManquant()) + (active === 'banque' ? blocAttributions() : '');
+    return window.NavLab.nav(liens.map(function (l) {
+      return { libelle: l[2], href: l[1], actif: l[0] === active, classe: l[0] === 'profil' ? 'sp-nav__profil' : '' };
+    }), { libelle: 'Navigation des projets', classe: 'sp-nav' }) + blocDemonstration() + (active === 'profil' ? '' : blocProfilManquant()) + (active === 'banque' ? blocAttributions() : '');
   }
 
   // Projets où la personne connectée a été désignée et qu'on ne lui a pas encore signalés.
@@ -2435,11 +2551,7 @@
     var f = etat.profilForm || {};
     var nom = String(f.Nom || '').trim();
     var structure = num(f.Structure);
-    if (!nom) {
-      etat.alerte = { type: 'error', texte: 'Indiquez votre nom.' };
-      rendre();
-      return;
-    }
+    if (!nom) { window.ErgoLab.erreurs([[document.getElementById('pr-nom'), 'Indiquez votre nom.']]); return; }
     if (etat.moi.profil) {
       executer([['UpdateRecord', 'Personnes', etat.moi.profil, { Nom: nom, Structure: structure }]], 'Profil enregistré.', function () {
         etat.profilForm = null;
@@ -2596,6 +2708,30 @@
     return s ? '<ul class="sp-badges">' + s + '</ul>' : '';
   }
 
+  // Actions par responsable : qui porte combien d'actions, et combien en retard. Sensible en équipe : par défaut, seules les
+  // personnes qui administrent le suivi le voient (Réglages › Général). C'est un choix d'affichage : les actions elles-mêmes
+  // restent visibles dans chaque plan d'action selon les règles d'accès du document.
+  function administre() {
+    var moi = etat.moi.profil && idx.Personnes[etat.moi.profil];
+    return DEMO || !!(meta.memosACL && meta.memosACL.length) || !!(moi && moi.Role === 'Administration');
+  }
+  function chargeVisible() { return reglages.chargeVisible === 'tous' || (reglages.chargeVisible !== 'non' && administre()); }
+  function blocResponsables(actifs) {
+    var ids = actifs.map(function (p) { return p.id; }), par = {};
+    (data.Actions || []).forEach(function (a) {
+      if (ids.indexOf(num(a.Projet)) === -1 || actionFinie(a) || estJalon(a)) return;
+      var k = num(a.Responsable), g = par[k] = par[k] || { id: k, n: 0, r: 0 };
+      g.n++; if (actionEnRetard(a)) g.r++;
+    });
+    var l = Object.keys(par).map(function (k) { return par[k]; }).sort(function (a, b) { return (!a.id - !b.id) || b.n - a.n || b.r - a.r; });
+    var max = l.reduce(function (m, g) { return Math.max(m, g.n); }, 0);
+    var html = '<h2 class="fr-h5 sp-pil-titre" id="sp-pil-responsables">Actions par responsable</h2>';
+    if (!l.length) return html + '<p class="sp-vide">Aucune action ouverte.</p>';
+    return html + '<div class="sp-defile"><table class="sp-table sp-charge"><thead><tr><th>Responsable</th><th>Actions ouvertes</th><th>En retard</th><th aria-hidden="true">Charge</th></tr></thead><tbody>' + l.map(function (g) {
+      return '<tr><td>' + (g.id ? esc(nomPersonne(g.id) || 'Personne retirée') : '<em>Non attribuées</em>') + '</td><td>' + g.n + '</td><td>' + g.r + '</td><td aria-hidden="true"><span class="sp-charge__piste"><span class="sp-charge__retard" style="width:' + (100 * g.r / max) + '%"></span><span class="sp-charge__reste" style="width:' + (100 * (g.n - g.r) / max) + '%"></span></span></td></tr>';
+    }).join('') + '</tbody></table></div><p class="fr-text--xs">Rouge : en retard. Bleu : dans les temps.' + (reglages.chargeVisible === 'tous' ? '' : ' Tableau visible des personnes qui administrent le suivi.') + '</p>';
+  }
+
   // Jalons proches et actions qui coincent, pour la vue d'ensemble.
   function blocJalonsEtAlertes(actifs) {
     var ids = actifs.map(function (p) { return p.id; });
@@ -2606,13 +2742,16 @@
     var alertes = acts.filter(function (a) { return !estJalon(a) && (actionEnRetard(a) || bloqueePar(a).length); })
       .sort(function (a, b) { return (a.Fin || 9e12) - (b.Fin || 9e12); });
     var lienProjet = function (a) { var p = idx.Projets[num(a.Projet)]; return p ? '<a class="fr-link" href="#/projet/' + p.id + '">' + esc(p.Titre || 'Projet sans titre') + '</a>' : ''; };
-    var html = '<h2 class="fr-h5 sp-pil-titre" id="sp-pil-jalons">Jalons des 30 prochains jours (' + jalons.length + ')</h2>';
-    if (!jalons.length) html += '<p class="sp-vide">Aucun jalon à venir ni dépassé.</p>';
-    else html += '<div class="sp-defile"><table class="sp-table"><thead><tr><th>Date</th><th>Jalon</th><th>Projet</th><th>Responsable</th></tr></thead><tbody>' +
-      jalons.map(function (a) {
+    var depasses = jalons.filter(actionEnRetard), aVenir = jalons.filter(function (a) { return !actionEnRetard(a); });
+    var tableauJalons = function (l) {
+      return '<div class="sp-defile"><table class="sp-table"><thead><tr><th>Date</th><th>Jalon</th><th>Projet</th><th>Responsable</th></tr></thead><tbody>' + l.map(function (a) {
         return '<tr><td>' + esc(dateTexte(dateJalon(a))) + (actionEnRetard(a) ? ' ' + badge('Dépassé', 'error', true) : '') + '</td>' +
           '<td><span class="sp-losange" aria-hidden="true"></span>' + esc(a.Intitule) + '</td><td>' + lienProjet(a) + '</td><td>' + esc(nomPersonne(a.Responsable)) + '</td></tr>';
       }).join('') + '</tbody></table></div>';
+    };
+    var html = depasses.length ? '<h2 class="fr-h5 sp-pil-titre" id="sp-pil-depasses">Jalons dépassés (' + depasses.length + ')</h2>' + tableauJalons(depasses) : '';
+    html += '<h2 class="fr-h5 sp-pil-titre" id="sp-pil-jalons">Jalons des 30 prochains jours' + (aVenir.length ? ' (' + aVenir.length + ')' : '') + '</h2>' +
+      (aVenir.length ? tableauJalons(aVenir) : '<p class="sp-vide">Aucun jalon prévu avant le ' + new Date(horizon * 1000).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }) + '.</p>');
     html += '<h2 class="fr-h5 sp-pil-titre" id="sp-pil-actions">Actions en retard ou en attente (' + alertes.length + ')</h2>';
     if (!alertes.length) html += '<p class="sp-vide">Aucune action en retard ni en attente d\'une autre.</p>';
     else html += '<div class="sp-defile"><table class="sp-table"><thead><tr><th>Action</th><th>Projet</th><th>Responsable</th><th>Fin prévue</th></tr></thead><tbody>' +
@@ -2637,8 +2776,11 @@
     if (schemaCache) return Promise.resolve(schemaCache);
     return fetch('schema.json').then(function (r) { return r.json(); }).then(function (j) { schemaCache = j; return j; });
   }
+  // Grist masque la description des colonnes que la personne n'a pas le droit de lire (identifiant vide) : dans ce cas on ne peut pas
+  // savoir s'il en manque, et seul un propriétaire, qui voit tout, pourrait les ajouter.
+  function colonnesMasquees() { return (meta.colonnes || []).some(function (c) { return !c.colId; }); }
   function miseAJourNecessaire() {
-    return !DEMO && !PUBLIC && meta.lu && aTable('Actions') && aTable('Personnes') && (!aColonne('Actions', 'Parent') || !aColonne('Personnes', 'Role') || !aColonne('Projets', 'Admins') ||
+    return !DEMO && !PUBLIC && meta.lu && !colonnesMasquees() && aTable('Actions') && aTable('Personnes') && (!aColonne('Actions', 'Parent') || !aColonne('Personnes', 'Role') || !aColonne('Projets', 'Admins') ||
       !aTable('Volets') || !aColonne('Actions', 'Volet') || reglesSecuriteManquantes() || reglesVoletsManquantes());
   }
   // Volets et « Fiche seule » : règles d'accès propres à cette version (lisibles par les propriétaires seulement).
@@ -2667,7 +2809,7 @@
   // Document où Projets existe déjà (créée à la main ou par une version ancienne) mais
   // où il manque des tables ou des colonnes : le widget le signale au lieu de se taire.
   function manquesDocument() {
-    if (DEMO || PUBLIC || !meta.lu || !aTable('Projets') || !schemaCache) return null;
+    if (DEMO || PUBLIC || !meta.lu || !aTable('Projets') || !schemaCache || colonnesMasquees()) return null;
     var tables = TABLES.filter(function (t) { return !aTable(t); });
     // La colonne des réglages est créée au premier enregistrement : elle ne manque pas.
     var cols = colonnesManquantes(schemaCache).filter(function (m) { return m.c.id !== NOM_COLONNE_CONFIG; });
@@ -2858,9 +3000,11 @@
     }).join('') + '</ul>';
     // Sommaire : la vue est longue, on va directement à la rubrique voulue (boutons, pour ne pas changer d'écran).
     html += '<nav class="sp-pil-sommaire" aria-label="Rubriques de la vue d\'ensemble"><span class="fr-text--sm fr-mb-0">Aller à\u00a0:</span>' +
-      [['relancer', 'Projets à relancer'], ['jalons', 'Jalons'], ['actions', 'Actions en retard'], ['phases', 'Par phase'], ['calendrier', 'Calendrier'], ['structures', 'Par structure']].map(function (x) {
+      (chargeVisible() ? [['responsables', 'Par responsable']] : []).concat([['relancer', 'Projets à relancer'], ['jalons', 'Jalons'], ['actions', 'Actions en retard'], ['phases', 'Par phase'], ['calendrier', 'Calendrier'], ['structures', 'Par structure']]).map(function (x) {
         return '<button type="button" class="fr-tag fr-tag--sm" data-action="aller-section" data-cible="sp-pil-' + x[0] + '">' + x[1] + '</button>';
       }).join('') + '</nav>';
+
+    if (chargeVisible()) html += blocResponsables(actifs);
 
     // Projets à relancer
     var aRelancer = actifs.filter(function (p) { return p.Etat === 'Bloqué' || endormi(p) || enRetard(p); })
@@ -3025,10 +3169,10 @@
     var a = etat.ajout;
     var nom = String(a.Nom || '').trim();
     var email = String(a.Email || '').trim().toLowerCase();
-    if (!nom || !emailValide(email)) {
-      etat.alerte = { type: 'error', texte: 'Indiquez le nom et une adresse email valide de la personne à ajouter.' };
-      rendre(); return;
-    }
+    var fautes = [];
+    if (!nom) fautes.push([document.getElementById('aj-nom-' + champ), 'Indiquez le nom de la personne.']);
+    if (!emailValide(email)) fautes.push([document.getElementById('aj-email-' + champ), 'Saisissez une adresse électronique complète, par exemple nom@exemple.fr.']);
+    if (window.ErgoLab.erreurs(fautes)) return;
     etat.alerte = null;
     var meme = personneParEmail(email);
     if (meme) { a.memeEmail = meme.id; rendre(); return; }
@@ -3066,8 +3210,10 @@
     var personnes = personnesTriees().map(function (x) { return { v: x.id, t: libellePersonne(x) }; });
     var structures = structuresTriees().map(function (s) { return { v: s.id, t: s.Chemin }; });
     var retour = id ? '#/projet/' + id : '#/';
-    function si(c, h) { return masque(c) ? '' : h; }
-    var perso = champsPerso();
+    // Déclaration : quatre champs (et ceux que les réglages rendent obligatoires) ; le reste se complète ensuite dans la fiche.
+    var court = !id && !etat.formComplet;
+    function si(c, h) { return masque(c) || (court && c !== 'Resume') ? '' : h; }
+    var perso = champsPerso().filter(function (c) { return !court || c.requis; });
 
     var html = '<p><a class="fr-link fr-icon-arrow-left-line fr-link--icon-left" href="' + retour + '">' +
       (id ? 'Retour à la fiche' : 'Banque des projets') + '</a></p>' + blocAlerte() + blocProfilManquant() +
@@ -3086,13 +3232,13 @@
       '<fieldset class="fr-fieldset"><legend class="fr-fieldset__legend fr-h5">Les personnes</legend>' +
       '<div class="fr-fieldset__element">' + selecteurMultiple('p-porteurs', 'Porteurs', 'Porteurs du projet *',
         'Les porteurs peuvent modifier toute la fiche.', personnes, nomPuce) + '</div>' +
-      '<div class="fr-fieldset__element">' + selecteurMultiple('p-equipe', 'Equipe', 'Équipe projet',
-        "L'équipe peut compléter le plan d'action, le journal et les documents.", personnes, nomPuce) + '</div>' +
+      (court ? '' : '<div class="fr-fieldset__element">' + selecteurMultiple('p-equipe', 'Equipe', 'Équipe projet',
+        "L'équipe peut compléter le plan d'action, le journal et les documents.", personnes, nomPuce) + '</div>') +
       si('Structures_associees', '<div class="fr-fieldset__element">' + selecteurMultiple('p-associees', 'Structures_associees', 'Structures associées', '', structures,
         function (v) { return cheminDe(v); }) + '</div>') +
       '</fieldset>' +
 
-      (['Commanditaire', 'Mission', 'Objectifs'].every(masque) ? '' : '<fieldset class="fr-fieldset"><legend class="fr-fieldset__legend fr-h5">La mission</legend>' +
+      (court || ['Commanditaire', 'Mission', 'Objectifs'].every(masque) ? '' : '<fieldset class="fr-fieldset"><legend class="fr-fieldset__legend fr-h5">La mission</legend>' +
       si('Commanditaire', '<div class="fr-fieldset__element">' + champSelect('p-commanditaire', 'Mission confiée par', f.Commanditaire, personnes, 'data-champ-form="Commanditaire"', 'Personne (initiative propre)') + '</div>') +
       si('Mission', '<div class="fr-fieldset__element">' + champTexte('p-mission', 'Mission', 'Mission confiée', 'La consigne ou la lettre de mission, telle qu\'elle a été donnée.', false, true) + '</div>') +
       si('Objectifs', '<div class="fr-fieldset__element">' + champTexte('p-objectifs', 'Objectifs', 'Objectifs attendus', '', false, true) + '</div>') +
@@ -3101,14 +3247,14 @@
       (perso.length ? '<fieldset class="fr-fieldset"><legend class="fr-fieldset__legend fr-h5">Informations complémentaires</legend>' +
         perso.map(function (c) { return '<div class="fr-fieldset__element">' + champPersoForm(c, f) + '</div>'; }).join('') + '</fieldset>' : '') +
 
-      '<fieldset class="fr-fieldset"><legend class="fr-fieldset__legend fr-h5">Avancement et calendrier</legend>' +
+      (court ? '' : '<fieldset class="fr-fieldset"><legend class="fr-fieldset__legend fr-h5">Avancement et calendrier</legend>' +
       '<div class="fr-fieldset__element fr-fieldset__element--inline">' + champSelect('p-phase', 'Phase', f.Phase, PHASES, 'data-champ-form="Phase"', false) + '</div>' +
       '<div class="fr-fieldset__element fr-fieldset__element--inline">' + champSelect('p-etat', 'État', f.Etat, ETATS, 'data-champ-form="Etat"', false) + '</div>' +
       si('Date_debut', '<div class="fr-fieldset__element fr-fieldset__element--inline"><div class="fr-input-group"><label class="fr-label" for="p-debut">Début</label>' +
       '<input class="fr-input" type="date" id="p-debut" data-champ-form="Date_debut" value="' + esc(f.Date_debut) + '"></div></div>') +
       si('Echeance', '<div class="fr-fieldset__element fr-fieldset__element--inline"><div class="fr-input-group"><label class="fr-label" for="p-echeance">Échéance prévisionnelle</label>' +
       '<input class="fr-input" type="date" id="p-echeance" data-champ-form="Echeance" value="' + esc(f.Echeance) + '"></div></div>') +
-      '</fieldset>' +
+      '</fieldset>') +
 
       si('Thematiques', '<fieldset class="fr-fieldset" id="p-themes"><legend class="fr-fieldset__legend fr-h5">Thématiques</legend>' +
       THEMATIQUES.map(function (t, i) {
@@ -3117,6 +3263,8 @@
           '<label class="fr-label" for="t-' + i + '">' + esc(t) + '</label></div></div>';
       }).join('') + '</fieldset>') +
 
+      (court ? '<div class="fr-alert fr-alert--info fr-alert--sm fr-mb-3w"><p>Le reste de la fiche (équipe, calendrier, mission, thématiques) se complète après, à votre rythme. ' +
+        'Le projet est visible par toutes les personnes qui ont accès à cet espace. Pour le restreindre dès maintenant, <button type="button" class="fr-link" data-action="fiche-complete">remplissez toute la fiche</button>.</p></div>' :
       '<fieldset class="fr-fieldset"><legend class="fr-fieldset__legend fr-h5">Visibilité</legend>' +
       ['Ouvert'].concat(visibiliteFicheSeule() ? ['Fiche seule'] : []).concat(['Restreint']).map(function (v) {
         var aide = v === 'Ouvert' ? "Tout est visible par les personnes qui ont accès à l'espace : fiche, plan d'action, journal, documents."
@@ -3125,28 +3273,25 @@
         var iv = 'v-' + v.replace(/\s/g, '-');
         return '<div class="fr-fieldset__element"><div class="fr-radio-group"><input type="radio" id="' + iv + '" name="p-visibilite" value="' + v + '" data-champ-form="Visibilite"' +
           (f.Visibilite === v ? ' checked' : '') + '><label class="fr-label" for="' + iv + '">' + v + '<span class="fr-hint-text">' + aide + '</span></label></div></div>';
-      }).join('') + '</fieldset>' +
+      }).join('') + '</fieldset>') +
 
       '<ul class="fr-btns-group fr-btns-group--inline-md">' +
       '<li><button class="fr-btn" type="submit">' + (id ? 'Enregistrer les modifications' : 'Déclarer le projet') + '</button></li>' +
-      '<li><a class="fr-btn fr-btn--secondary" href="' + retour + '" data-action="annuler-form">Annuler</a></li></ul>' +
+      (court ? '<li><button class="fr-btn fr-btn--secondary" type="submit" value="completer">Déclarer et compléter la fiche</button></li>' : '') +
+      '<li><a class="fr-btn ' + (court ? 'fr-btn--tertiary' : 'fr-btn--secondary') + '" href="' + retour + '" data-action="annuler-form">Annuler</a></li></ul>' +
       '</form>';
     return html;
   }
 
-  function enregistrerProjet(id) {
+  function enregistrerProjet(id, completer) {
     var f = etat.form;
+    var champ = function (i) { return document.getElementById(i); };
     var manques = [];
-    if (!String(f.Titre).trim()) manques.push('le titre');
-    if (!num(f.Structure_porteuse)) manques.push('la structure porteuse');
-    if (!f.Porteurs.length) manques.push('au moins un porteur');
-    champsPerso().forEach(function (c) { if (c.requis && !String(f[c.id] === undefined ? '' : f[c.id]).trim()) manques.push('« ' + c.label + ' »'); });
-    if (manques.length) {
-      etat.alerte = { type: 'error', texte: 'Il manque ' + manques.join(', ') + '.' };
-      rendre();
-      window.scrollTo(0, 0);
-      return;
-    }
+    if (!String(f.Titre).trim()) manques.push([champ('p-titre'), 'Donnez un titre au projet.']);
+    if (!num(f.Structure_porteuse)) manques.push([champ('p-structure'), 'Choisissez la structure porteuse.']);
+    if (!f.Porteurs.length) manques.push([champ('p-porteurs'), 'Ajoutez au moins un porteur.']);
+    champsPerso().forEach(function (c) { if (c.requis && !String(f[c.id] === undefined || f[c.id] === null ? '' : f[c.id]).trim()) manques.push([champ('pp-' + c.id), 'Renseignez « ' + c.label + ' ».']); });
+    if (window.ErgoLab.erreurs(manques)) return;
     var champs = {
       Titre: String(f.Titre).trim(), Resume: f.Resume, Structure_porteuse: num(f.Structure_porteuse),
       Porteurs: versListe(f.Porteurs), Equipe: versListe(f.Equipe), Structures_associees: versListe(f.Structures_associees),
@@ -3166,8 +3311,8 @@
     executer([action], id ? 'Fiche enregistrée.' : 'Projet déclaré.', function (res) {
       var nouvelId = id || (res && res.retValues && res.retValues[0]);
       marquerVu(nouvelId);
-      etat.form = null; etat.formCle = null; etat.onglet = 'presentation';
-      location.hash = nouvelId ? '#/projet/' + nouvelId : '#/';
+      etat.form = null; etat.formCle = null; etat.formComplet = false; etat.onglet = 'presentation';
+      location.hash = nouvelId ? '#/projet/' + nouvelId + (completer ? '/modifier' : '') : '#/';
     });
   }
 
@@ -3184,6 +3329,7 @@
     if (!el) return;
     var a = el.getAttribute('data-action');
     if (a === 'aller-section') { var cible = document.getElementById(el.getAttribute('data-cible')); if (cible) { cible.setAttribute('tabindex', '-1'); cible.scrollIntoView({ block: 'start' }); cible.focus({ preventScroll: true }); } return; }
+    if (a === 'onglet') { etat.onglet = el.getAttribute('data-cible'); etat.alerte = null; etat.suppression = null; rendre(); return; }
     if (a === 'aller-onglet') { etat.onglet = el.getAttribute('data-cible'); etat.alerte = null; etat.suppression = null; rendre(); window.scrollTo(0, 0); return; }
     if (a === 'ajouter-champ-perso') { ajouterChampPerso(); return; }
     if (a === 'utiliser-colonne' && brouillonReglages) {
@@ -3211,7 +3357,9 @@
     }
     if (a === 'enregistrer-reglages') { enregistrerReglages(); return; }
     if (a === 'annuler-reglages') { brouillonReglages = null; etat.alerte = null; rendre(); return; }
-    if (a === 'nouveau') { etat.form = null; etat.formCle = null; etat.alerte = null; aller('#/nouveau'); }
+    if (a === 'fiche-complete') { etat.formComplet = true; rendre(); return; }
+    if (a === 'dupliquer') { dupliquerProjet(num(el.getAttribute('data-id'))); return; }
+    if (a === 'nouveau') { etat.form = null; etat.formCle = null; etat.formComplet = false; etat.alerte = null; aller('#/nouveau'); }
     else if (a === 'annuler-form') { etat.form = null; etat.formCle = null; etat.alerte = null; }
     else if (a === 'retirer') {
       var champ = el.getAttribute('data-champ');
@@ -3498,8 +3646,6 @@
     } else if (el.hasAttribute('data-mode')) {
       if (el.getAttribute('data-mode') === 'kanban-projets') { etat.pilotage.kanban = el.value === 'Etat' ? 'Etat' : 'Phase'; rendre(); }
       else { etat.modePlan = el.value; etat.suppression = null; rendre(); }
-    } else if (el.hasAttribute('data-onglet')) {
-      etat.onglet = el.value; etat.alerte = null; etat.suppression = null; rendre();
     } else if (el.hasAttribute('data-ajout-multiple') && el.value) {
       etat.form[el.getAttribute('data-ajout-multiple')].push(num(el.value));
       rendre();
@@ -3535,7 +3681,7 @@
     var form = e.target;
     var type = form.getAttribute('data-form');
     var pid = num(form.getAttribute('data-projet'));
-    if (type === 'projet') { enregistrerProjet(pid || null); return; }
+    if (type === 'projet') { enregistrerProjet(pid || null, !!(e.submitter && e.submitter.value === 'completer')); return; }
     if (type === 'mon-profil') { enregistrerMonProfil(); return; }
     if (type === 'edit-action') { enregistrerAction(num(form.getAttribute('data-id'))); return; }
     if (type === 'volet') { enregistrerVolet(num(form.getAttribute('data-id')), pid); return; }
@@ -3570,8 +3716,7 @@
       executer([['AddRecord', 'Reunions', null, champs]], 'Rendez-vous ajouté.', function () { delete etat.brouillons[cle]; });
     } else if (type === 'document') {
       if (!String(b.Titre || '').trim() || !lienSur(b.Lien)) {
-        etat.alerte = { type: 'error', texte: 'Indiquez un titre et un lien commençant par https://.' };
-        rendre();
+        window.ErgoLab.erreurs([String(b.Titre || '').trim() ? null : [document.getElementById('d-titre'), 'Donnez un titre au document.'], lienSur(b.Lien) ? null : [document.getElementById('d-lien'), 'Saisissez une adresse web complète, qui commence par https://.']].filter(Boolean));
         return;
       }
       champs = { Projet: pid, Titre: String(b.Titre).trim(), Type: b.Type || '', Lien: String(b.Lien).trim() };
@@ -3581,9 +3726,11 @@
 
   var ficheCourante = null;
   window.addEventListener('hashchange', function () {
-    etat.alerte = null; etat.suppression = null; etat.ajout = null; etat.doublon = null; etat.pasMoi = null; etat.editionAction = null; etat.editionRdv = null; etat.retro = null; etat.editionVolet = null;
+    if (etat.garderAlerte) etat.garderAlerte = false; else etat.alerte = null;
+    etat.suppression = null; etat.ajout = null; etat.doublon = null; etat.pasMoi = null; etat.editionAction = null; etat.editionRdv = null; etat.retro = null; etat.editionVolet = null;
     var r = route();
     if (r.vue !== 'profil') etat.profilForm = null;
+    if (r.vue !== 'form') etat.formComplet = false;
     if (r.vue === 'fiche' && r.id !== ficheCourante) { etat.onglet = 'presentation'; ficheCourante = r.id; }
     if (configLab) configLab.onglet(r.vue === 'reglages' ? 'reglages' : 'vue');
     rendre();
@@ -3594,40 +3741,8 @@
   // Thème clair / sombre
   // ---------------------------------------------------------------------------
 
-  var choixTheme = 'auto';
-  try { choixTheme = localStorage.getItem('sp-theme') || 'auto'; } catch (e) { /* stockage indisponible */ }
-
-  function themeGrist() {
-    // Grist transmet ses couleurs au widget sous forme de variables CSS.
-    var st = getComputedStyle(document.documentElement);
-    var fond = (st.getPropertyValue('--grist-theme-page-bg') || st.getPropertyValue('--grist-theme-bg') || '').trim();
-    var m = fond.match(/^#([0-9a-f]{6})$/i);
-    if (!m) return null;
-    var n = parseInt(m[1], 16);
-    var lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
-    return lum < 0.5 ? 'dark' : 'light';
-  }
-
-  function appliquerTheme() {
-    var t = choixTheme;
-    if (t === 'auto') {
-      t = themeGrist() || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    }
-    document.documentElement.setAttribute('data-fr-theme', t);
-  }
-
-  var selectTheme = document.getElementById('sp-theme');
-  selectTheme.value = choixTheme;
-  selectTheme.addEventListener('change', function () {
-    choixTheme = selectTheme.value;
-    try { localStorage.setItem('sp-theme', choixTheme); } catch (e) { /* stockage indisponible */ }
-    appliquerTheme();
-  });
-  new MutationObserver(appliquerTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
-  if (window.matchMedia) {
-    var mq = window.matchMedia('(prefers-color-scheme: dark)');
-    if (mq.addEventListener) mq.addEventListener('change', appliquerTheme);
-  }
+  // Commun à tous les widgets (commun/theme.js) ; le choix est dans le pied de page.
+  function appliquerTheme() { window.ThemeLab.appliquer(); }
 
   // ---------------------------------------------------------------------------
   // Démarrage

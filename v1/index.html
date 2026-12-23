@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr" data-fr-theme="light">
+<html lang="fr" data-fr-theme="light" data-theme-ancien="sp-theme">
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' https://docs.getgrist.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
@@ -7,13 +7,16 @@
   <title>Suivi des projets</title>
   <link rel="stylesheet" href="vendor/dsfr/dsfr.min.css">
   <link rel="stylesheet" href="vendor/dsfr/utility/icons/icons.min.css">
-  <link rel="stylesheet" href="commun/page.css?v=3">
-  <link rel="stylesheet" href="app.css?v=17">
-  <link rel="stylesheet" href="commun/barre.css?v=5">
+  <link rel="stylesheet" href="commun/page.css?v=5">
+  <link rel="stylesheet" href="app.css?v=21">
+  <link rel="stylesheet" href="commun/navigation.css?v=3">
+  <link rel="stylesheet" href="commun/exporter.css?v=2">
+  <link rel="stylesheet" href="commun/barre.css?v=7">
   <link rel="stylesheet" href="commun/espacement.css?v=5">
   <link rel="stylesheet" href="commun/configuration.css?v=8">
   <link rel="stylesheet" href="commun/grist-public.css?v=1">
   <script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+  <script src="commun/theme.js?v=1"></script>
 </head>
 <body>
   <div id="entete"></div>
@@ -27,30 +30,25 @@
   </div>
 
   <div id="sp-coque" class="sp-marge"></div>
-  <main id="sp-app" class="sp-marge" aria-live="polite">
+  <main id="sp-app" class="sp-marge">
     <p>Chargement…</p>
   </main>
 
   <div id="pied"></div>
   <div class="sp-pied sp-marge">
     <a class="fr-link fr-text--sm" href="#/reglages">Réglages du suivi</a>
-    <div class="sp-pied__theme">
-      <label class="fr-label" for="sp-theme">Thème</label>
-      <select class="fr-select fr-select--sm" id="sp-theme">
-        <option value="auto">Automatique</option>
-        <option value="light">Clair</option>
-        <option value="dark">Sombre</option>
-      </select>
-    </div>
   </div>
 
-  <script src="commun/page-dsfr.js?v=3"></script>
-  <script src="commun/page-editeur.js?v=2"></script>
-  <script src="commun/barre.js?v=3"></script>
-  <script src="commun/configuration.js?v=17"></script>
+  <script src="commun/ergonomie.js?v=2"></script>
+  <script src="commun/page-dsfr.js?v=5"></script>
+  <script src="commun/page-editeur.js?v=3"></script>
+  <script src="commun/navigation.js?v=2"></script>
+  <script src="commun/exporter.js?v=3"></script>
+  <script src="commun/barre.js?v=5"></script>
+  <script src="commun/configuration.js?v=19"></script>
   <script src="commun/grist-public.js?v=1"></script>
-  <script src="commun/visites.js?v=3"></script>
-  <script src="app.js?v=36"></script>
+  <script src="commun/visites.js?v=4"></script>
+  <script src="app.js?v=41"></script>
   <script src="commun/instances.js?v=1"></script>
 </body>
 </html>
