@@ -2,6 +2,8 @@
 
 ## En essai (adresse sans numéro, pas encore dans v1)
 
+- Les personnes qui ne sont pas propriétaires ne voient plus d'avertissement à tort (document à mettre à jour, colonnes manquantes, règles à installer) : Grist leur masque ces informations, le widget ne peut pas conclure.
+- Tableau plus large que l'écran : il défile aussi au clavier dans Safari.
 - Déclaration courte : titre, présentation, structure, porteurs et champs personnalisés obligatoires. La fiche complète reste à un clic, sans perdre la saisie.
 - Dupliquer un projet : plan d'action, volets et dépendances, dates décalées, états remis à zéro.
 - Vue d'ensemble : actions par responsable, visibles par défaut des seules personnes qui administrent (réglage).

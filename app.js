@@ -247,7 +247,7 @@
     // Le schéma sert à repérer les colonnes manquantes d'une table déjà présente.
     var schema = !PUBLIC ? chargerSchema().catch(function () { return null; }) : null;
     // Règles d'accès : lisibles par les propriétaires seulement ; sert à repérer les règles de sécurité à ajouter.
-    var acl = !PUBLIC ? grist.docApi.fetchTable('_grist_ACLRules').then(function (c) { meta.memosACL = lignesDepuisColonnes(c).map(function (r) { return r.memo || ''; }); })
+    var acl = !PUBLIC ? grist.docApi.fetchTable('_grist_ACLRules').then(function (c) { meta.memosACL = c.id && c.id.length ? lignesDepuisColonnes(c).map(function (r) { return r.memo || ''; }) : null; }) // vide : la personne n'est pas propriétaire
       .catch(function () { meta.memosACL = null; }) : null;
     return Promise.all([config, schema, acl].concat(TABLES_LUES.map(function (t) {
       // Page publique : ni personnes, ni comptes, ni journal, ni documents, ni actions ne sont lus.
@@ -2776,8 +2776,11 @@
     if (schemaCache) return Promise.resolve(schemaCache);
     return fetch('schema.json').then(function (r) { return r.json(); }).then(function (j) { schemaCache = j; return j; });
   }
+  // Grist masque la description des colonnes que la personne n'a pas le droit de lire (identifiant vide) : dans ce cas on ne peut pas
+  // savoir s'il en manque, et seul un propriétaire, qui voit tout, pourrait les ajouter.
+  function colonnesMasquees() { return (meta.colonnes || []).some(function (c) { return !c.colId; }); }
   function miseAJourNecessaire() {
-    return !DEMO && !PUBLIC && meta.lu && aTable('Actions') && aTable('Personnes') && (!aColonne('Actions', 'Parent') || !aColonne('Personnes', 'Role') || !aColonne('Projets', 'Admins') ||
+    return !DEMO && !PUBLIC && meta.lu && !colonnesMasquees() && aTable('Actions') && aTable('Personnes') && (!aColonne('Actions', 'Parent') || !aColonne('Personnes', 'Role') || !aColonne('Projets', 'Admins') ||
       !aTable('Volets') || !aColonne('Actions', 'Volet') || reglesSecuriteManquantes() || reglesVoletsManquantes());
   }
   // Volets et « Fiche seule » : règles d'accès propres à cette version (lisibles par les propriétaires seulement).
@@ -2806,7 +2809,7 @@
   // Document où Projets existe déjà (créée à la main ou par une version ancienne) mais
   // où il manque des tables ou des colonnes : le widget le signale au lieu de se taire.
   function manquesDocument() {
-    if (DEMO || PUBLIC || !meta.lu || !aTable('Projets') || !schemaCache) return null;
+    if (DEMO || PUBLIC || !meta.lu || !aTable('Projets') || !schemaCache || colonnesMasquees()) return null;
     var tables = TABLES.filter(function (t) { return !aTable(t); });
     // La colonne des réglages est créée au premier enregistrement : elle ne manque pas.
     var cols = colonnesManquantes(schemaCache).filter(function (m) { return m.c.id !== NOM_COLONNE_CONFIG; });
