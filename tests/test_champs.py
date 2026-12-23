@@ -21,6 +21,7 @@ with sync_playwright() as p:
     # 1. formulaire d'origine : Mission présente
     pg.goto(BASE + "/#/nouveau")
     pg.wait_for_selector("form[data-form=projet]")
+    pg.click("[data-action=fiche-complete]")
     ok("Mission visible par défaut", pg.locator("#p-mission").count() == 1)
 
     # 2. Réglages : masquer Mission et Objectifs, ajouter « Livrable final » et un choix
@@ -57,6 +58,7 @@ with sync_playwright() as p:
     # 4. formulaire : Mission absente, champs perso présents
     pg.goto(BASE + "/#/nouveau")
     pg.wait_for_selector("form[data-form=projet]")
+    pg.click("[data-action=fiche-complete]")
     ok("Mission masquée", pg.locator("#p-mission").count() == 0 and pg.locator("#p-objectifs").count() == 0)
     ok("Livrable final présent", pg.locator("#pp-Livrable_final").count() == 1)
     ok("Indicateur (choix) présent", pg.locator("#pp-Indicateur option").count() == 4)
@@ -66,8 +68,8 @@ with sync_playwright() as p:
     pg.select_option("#p-structure", index=1)
     pg.select_option("[data-ajout-multiple=Porteurs]", index=1)
     pg.click("button[type=submit]")
-    pg.wait_for_selector(".fr-alert--error")
-    ok("champ obligatoire vérifié", "Livrable final" in pg.locator(".fr-alert--error").inner_text())
+    pg.wait_for_selector(".fr-input-group--error .fr-error-text")
+    ok("champ obligatoire vérifié, erreur sous le champ", pg.locator(".fr-input-group--error #pp-Livrable_final").count() == 1 and pg.evaluate("document.activeElement.id") == "pp-Livrable_final")
     pg.fill("#pp-Livrable_final", "Guide d'usage")
     pg.select_option("#pp-Indicateur", "Partiel")
     pg.click("button[type=submit]")

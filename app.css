@@ -36,9 +36,6 @@ body {
   color: var(--text-mention-grey);
 }
 .sp-pied p { margin: 0; }
-.sp-pied__theme { display: flex; align-items: center; gap: .5rem; }
-.sp-pied__theme .fr-label { margin: 0; }
-.sp-pied__theme .fr-select { margin: 0; width: auto; }
 
 /* En-tête de vue */
 .sp-titre-ligne {
@@ -128,7 +125,7 @@ body {
 .sp-table th { font-size: .875rem; }
 .sp-table .fr-select { margin: 0; }
 .sp-table--fait td:first-child { text-decoration: line-through; color: var(--text-mention-grey); }
-.sp-defile { overflow-x: auto; }
+.sp-defile { position: relative; overflow-x: auto; } /* relative : sans cela, les textes pour lecteurs d'écran débordent de la page sur téléphone */
 
 .sp-actions-ligne { display: flex; flex-wrap: wrap; gap: .5rem; }
 
@@ -387,3 +384,26 @@ body {
   #entete, #pied, #sp-demo, .sp-filtres, #sp-app > .fr-alert { display: none !important; }
   .sp-cartes .fr-card { break-inside: avoid; }
 }
+
+/* Fiche d'une page pour un comité de pilotage : jamais à l'écran, seule imprimée par « Exporter › Fiche d'une page ». */
+.sp-papier { display: none; }
+.sp-papier__meta { color: var(--text-mention-grey); font-size: .875rem; margin: 0 0 .5rem; }
+.sp-papier .fr-h6 { margin: 1.25rem 0 .5rem; }
+.sp-papier__chiffres { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 0; padding: 0; }
+.sp-papier__chiffres li { border-left: 4px solid var(--border-action-high-blue-france); padding: 0 0 0 .75rem; }
+.sp-papier__chiffres .sp-papier__retard { border-left-color: var(--border-plain-error); }
+.sp-papier__chiffres strong { display: block; font-size: 1.25rem; line-height: 1.75rem; }
+.sp-papier__chiffres span { font-size: .875rem; }
+@media print {
+  .sp-imprime-fiche .sp-papier { display: block; }
+  .sp-imprime-fiche #sp-app > :not(.sp-papier), .sp-imprime-fiche .cl-sous { display: none !important; }
+  .sp-imprime-fiche:not(:has(.cl-apercu > header)) #entete { display: block !important; }
+  .sp-papier .sp-table { width: 100%; font-size: .8125rem; }
+  .sp-papier .sp-table td, .sp-papier .sp-table th { padding: .25rem .5rem; }
+}
+
+/* Actions par responsable */
+.sp-charge td:last-child { width: 40%; min-width: 10rem; }
+.sp-charge__piste { display: flex; height: .5rem; background: var(--background-contrast-grey); }
+.sp-charge__retard { background: var(--background-flat-error); }
+.sp-charge__reste { background: var(--background-action-high-blue-france); }

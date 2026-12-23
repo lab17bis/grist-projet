@@ -151,7 +151,7 @@ with sync_playwright() as p:
     ok("jalon : ajouté", pg.locator(".sp-plan .sp-losange").count() == 3)
 
     # Modifier une action : dépendance vers le jalon
-    jid = pg.evaluate("[...document.querySelectorAll('tr')].find(t => t.textContent.includes('Jalon test')).querySelector('[data-action=editer-action]').dataset.id")
+    jid = pg.evaluate("[...document.querySelectorAll('.sp-plan tr')].find(t => t.textContent.includes('Jalon test') && t.querySelector('[data-action=editer-action]')).querySelector('[data-action=editer-action]').dataset.id")
     pg.click("[data-action='editer-action'][data-id='3']")
     pg.wait_for_timeout(200)
     ok("édition : formulaire ouvert", pg.locator("form[data-form='edit-action']").count() == 1)
@@ -159,7 +159,7 @@ with sync_playwright() as p:
     pg.locator("#ed-dep-3-" + jid).check(force=True)
     pg.click("form[data-form='edit-action'] button[type='submit']")
     pg.wait_for_timeout(300)
-    ligne = pg.evaluate("[...document.querySelectorAll('tr')].find(t => t.textContent.includes('Organiser la première')).textContent")
+    ligne = pg.evaluate("[...document.querySelectorAll('.sp-plan tr')].find(t => t.textContent.includes('Organiser la première')).textContent")
     ok("édition : dépendance enregistrée", "Jalon test" in ligne)
 
     # Supprimer une action parente : ses sous-actions remontent, la dépendance disparaît
@@ -167,7 +167,7 @@ with sync_playwright() as p:
     pg.click("[data-action='supprimer'][data-table='Actions'][data-id='2']")
     pg.wait_for_timeout(300)
     ok("suppression : sous-actions conservées", pg.locator(".sp-plan__intitule:has-text('Écrire la première version')").count() == 1)
-    ligne = pg.evaluate("[...document.querySelectorAll('tr')].find(t => t.textContent.includes('Livret validé')).textContent")
+    ligne = pg.evaluate("[...document.querySelectorAll('.sp-plan tr')].find(t => t.textContent.includes('Livret validé')).textContent")
     ok("suppression : dépendance retirée", "attente" not in ligne.lower())
 
     pg.locator("label[for='m-plan-kanban']").click()
@@ -213,7 +213,7 @@ with sync_playwright() as p:
     pg.click("[data-action='appliquer-retro']")
     pg.wait_for_timeout(300)
     ok("rétroplanning : appliqué", "Rétroplanning appliqué" in pg.locator(".fr-alert--success").inner_text())
-    ligne = pg.evaluate("[...document.querySelectorAll('tr')].find(t => t.textContent.includes('Livret validé')).querySelector('.sp-plan__dates').textContent")
+    ligne = pg.evaluate("[...document.querySelectorAll('.sp-plan tr')].find(t => t.textContent.includes('Livret validé')).querySelector('.sp-plan__dates').textContent")
     ok("rétroplanning : le jalon intermédiaire garde sa date", ligne.strip() == "15/12/2026", ligne)
     pg.click("[data-action='editer-action'][data-id='10']")
     pg.wait_for_timeout(200)
@@ -224,10 +224,10 @@ with sync_playwright() as p:
     pg.locator("#ed-fin-10").dispatch_event("change")
     pg.wait_for_timeout(200)
     ok("décalage : proposé", "Repousser aussi de 7 jours" in pg.locator(".sp-decalage").inner_text())
-    avant = pg.evaluate("[...document.querySelectorAll('tr')].find(t => t.querySelector('.sp-plan__intitule') && t.querySelector('.sp-plan__intitule').textContent === 'Mettre en page').querySelector('.sp-plan__dates').textContent")
+    avant = pg.evaluate("[...document.querySelectorAll('.sp-plan tr')].find(t => t.querySelector('.sp-plan__intitule') && t.querySelector('.sp-plan__intitule').textContent === 'Mettre en page').querySelector('.sp-plan__dates').textContent")
     pg.click("form[data-form='edit-action'] button[type='submit']")
     pg.wait_for_timeout(300)
-    apres = pg.evaluate("[...document.querySelectorAll('tr')].find(t => t.querySelector('.sp-plan__intitule') && t.querySelector('.sp-plan__intitule').textContent === 'Mettre en page').querySelector('.sp-plan__dates').textContent")
+    apres = pg.evaluate("[...document.querySelectorAll('.sp-plan tr')].find(t => t.querySelector('.sp-plan__intitule') && t.querySelector('.sp-plan__intitule').textContent === 'Mettre en page').querySelector('.sp-plan__dates').textContent")
     ok("décalage : l'action suivante repoussée", avant != apres and "repoussée de 7 jours" in pg.locator(".fr-alert--success").inner_text(), (avant, apres))
 
     # Projet 3 : action avec seulement une date de fin -> losange, plus un vrai jalon
@@ -255,7 +255,7 @@ with sync_playwright() as p:
     pg.fill("#d-lien", "javascript:alert(1)")
     pg.click("form[data-form='document'] button[type='submit']")
     pg.wait_for_timeout(200)
-    ok("documents : lien non https refusé", pg.locator(".fr-alert--error").count() == 1)
+    ok("documents : lien non https refusé, sous le champ", pg.locator(".fr-input-group--error #d-lien").count() == 1)
     pg.fill("#d-lien", "https://exemple.fr/doc")
     pg.click("form[data-form='document'] button[type='submit']")
     pg.wait_for_timeout(300)
@@ -292,11 +292,13 @@ with sync_playwright() as p:
     pg.wait_for_timeout(100)
     pg.click("form[data-form='projet'] button[type='submit']")
     pg.wait_for_timeout(200)
-    ok("déclaration : champs obligatoires signalés", "Il manque" in pg.locator(".fr-alert--error").inner_text())
+    ok("déclaration : champs obligatoires signalés, sous les champs", pg.locator(".fr-error-text").count() >= 1 and pg.evaluate("document.activeElement.id") == "p-titre")
     pg.fill("#p-titre", "Projet de test")
     pg.select_option("#p-structure", index=1)
     pg.select_option("#p-porteurs", index=1)
     pg.wait_for_timeout(100)
+    pg.click("[data-action=fiche-complete]"); pg.wait_for_timeout(200)
+    ok("fiche complète : saisie de la déclaration courte gardée", pg.input_value("#p-titre") == "Projet de test" and pg.locator("#p-structure").input_value() != "")
     pg.fill("#p-echeance", "2027-03-31")
     pg.click("form[data-form='projet'] button[type='submit']")
     pg.wait_for_timeout(400)
@@ -339,11 +341,11 @@ with sync_playwright() as p:
     ok("pilotage : colonne Clos avec les archives", pg.locator(".sp-colonne[data-drop-valeur='Clos']").count() == 1)
 
     # Thème sombre
-    pg.select_option("#sp-theme", "dark")
+    pg.locator(".pd-theme select:visible").first.select_option("dark")
     pg.wait_for_timeout(200)
     ok("thème sombre appliqué", pg.evaluate("document.documentElement.getAttribute('data-fr-theme')") == "dark")
     pg.screenshot(path=OUT + "-pilotage-sombre.png", full_page=True)
-    pg.select_option("#sp-theme", "auto")
+    pg.locator(".pd-theme select:visible").first.select_option("auto")
 
     # Base vide
     pg2 = b.new_page(viewport={"width": 1280, "height": 800})
@@ -401,7 +403,7 @@ with sync_playwright() as p:
     fr.locator("#p-structure").select_option(index=1)
     fr.locator("#p-porteurs").select_option(index=1)
     pg3.wait_for_timeout(100)
-    fr.locator("form[data-form='projet'] button[type='submit']").click()
+    fr.locator("form[data-form='projet'] button[type='submit']").first.click()
     pg3.wait_for_timeout(500)
     actions = pg3.evaluate("window.__ACTIONS__ || []")
     ajout = [a for a in actions if a[0] == "AddRecord" and a[1] == "Projets"]
