@@ -396,3 +396,9 @@ body {
 .sp-gantt__phases { margin-top: .25rem; }
 .sp-gantt__detail { border-bottom: 1px solid var(--border-default-grey); padding: .5rem 0 .75rem 1rem; background: var(--background-alt-blue-france); }
 .sp-gantt__detail .sp-gantt { min-width: 36rem; }
+
+/* Téléphone : les sections d'une fiche défilent sur place, sans élargir la page. */
+.sp-onglets { max-width: 100%; overflow-x: auto; }
+/* Champs d'une même rangée alignés sur le bas de leur cadre, bouton compris. */
+.fr-fieldset > .fr-fieldset__element--inline { align-self: flex-end; }
+.sp-ajout.sp-ajout.sp-ajout > * { margin-bottom: 0; }

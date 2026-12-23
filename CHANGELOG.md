@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## En essai (adresse sans numéro, pas encore dans v1)
+- Téléphone : les sections d'une fiche défilent sur place, sans élargir la page.
+- Réglages : la pastille montre la couleur de fond réelle de l'étiquette.
+- Champs d'une même rangée alignés, quelle que soit la longueur des libellés et des aides.
+
 ## 2026-12-22 (corrections issues de l'audit)
 - Textes : les formulations avec parenthèses (« désigné(e) ») sont remplacées par des tournures neutres.
 - Réglages : fermer ou recharger la page avec des réglages non enregistrés demande une confirmation. (Changer de page dans Grist retire le widget sans prévenir : aucun widget ne peut l'empêcher.)

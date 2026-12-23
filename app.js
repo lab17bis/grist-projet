@@ -175,6 +175,16 @@
     return '<p class="' + cls + '"' + style + '>' + esc(texte) + '</p>';
   }
 
+  // Fond réel d'une étiquette du DSFR, au format #rrggbb, pour que la pastille du réglage montre la couleur en place.
+  function fondEtiquette(couleur) {
+    var e = document.createElement('p');
+    e.className = 'fr-badge' + (couleur ? ' fr-badge--' + couleur : '');
+    document.body.appendChild(e);
+    var c = (getComputedStyle(e).backgroundColor.match(/[\d.]+/g) || [238, 238, 238]).slice(0, 3);
+    e.remove();
+    return '#' + c.map(function (n) { return ('0' + Math.round(Number(n)).toString(16)).slice(-2); }).join('');
+  }
+
   function resumeCourt(t) {
     t = String(t || '').replace(/\s+/g, ' ').trim();
     return t.length > 140 ? t.slice(0, 137).replace(/\s+\S*$/, '') + '…' : t;
@@ -1061,9 +1071,10 @@
       h += '<h3 class="fr-h6">' + esc(cr[2]) + '</h3><div class="sp-reglages__couleurs">';
       valeurs.forEach(function (v, i) {
         var actuelle = perso[v] || '';
-        h += '<div class="sp-reglages__couleur">' + badge(v, actuelle || (cr[1] === 'phases' ? COULEUR_PHASE[v] : cr[1] === 'etats' ? COULEUR_ETAT[v] : COULEUR_JOURNAL[v]), false) +
+        var montree = actuelle || (cr[1] === 'phases' ? COULEUR_PHASE[v] : cr[1] === 'etats' ? COULEUR_ETAT[v] : COULEUR_JOURNAL[v]);
+        h += '<div class="sp-reglages__couleur">' + badge(v, montree, false) +
           '<label class="fr-sr-only" for="rgc-' + cr[1] + i + '">Couleur de ' + esc(v) + '</label>' +
-          '<input type="color" id="rgc-' + cr[1] + i + '" data-reglage-couleur="' + cr[1] + '" data-valeur="' + esc(v) + '" value="' + esc(/^#/.test(actuelle) ? actuelle : '#000091') + '">' +
+          '<input type="color" id="rgc-' + cr[1] + i + '" data-reglage-couleur="' + cr[1] + '" data-valeur="' + esc(v) + '" value="' + esc(/^#/.test(montree || '') ? montree : fondEtiquette(montree)) + '">' +
           (actuelle ? '<button type="button" class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline" data-reglage-couleur-defaut="' + cr[1] + '" data-valeur="' + esc(v) + '">Par défaut</button>' : '') + '</div>';
       });
       h += '</div>';
