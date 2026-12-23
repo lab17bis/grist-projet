@@ -1310,7 +1310,8 @@
     var html = navigation('banque') + blocAlerte();
     html += '<div class="sp-titre-ligne"><div><h1 class="fr-h3">Banque des projets</h1>' +
       '<p class="fr-mb-0">' + projets.length + ' projet' + (projets.length > 1 ? 's' : '') + ' affiché' + (projets.length > 1 ? 's' : '') + '</p></div>' +
-      (PUBLIC ? '' : '<button class="fr-btn fr-icon-add-line fr-btn--icon-left" data-action="nouveau">Déclarer un projet</button>') + '</div>';
+      '<div class="lab-gestes">' + (projets.length ? window.ExportLab.bouton('projets', { csv: true, imprimer: true }) : '') +
+      (PUBLIC ? '' : '<button class="fr-btn fr-icon-add-line fr-btn--icon-left" data-action="nouveau">Déclarer un projet</button>') + '</div></div>';
 
     html += '<div class="sp-filtres">' +
       '<div class="fr-input-group"><label class="fr-label" for="f-q">Rechercher</label>' +
@@ -1338,6 +1339,18 @@
     html += '<div class="sp-cartes">' + projets.map(carteProjet).join('') + '</div>';
     return html;
   }
+
+  // Export de la liste affichée : mêmes filtres, et seulement les informations visibles sur les cartes.
+  window.ExportLab.definir('projets', {
+    imprimer: function () { window.print(); },
+    csv: function () {
+      var natifs = carteChamps(), perso = champsPerso().filter(function (c) { return c.carte; });
+      return window.ExportLab.csv('projets', [['Projet', 'Phase', 'État', 'Structure', 'Porteurs', 'Échéance', 'Actions faites (%)'].concat(natifs.map(function (c) { return c[1]; }), perso.map(function (c) { return c.label; }))].concat(projetsFiltres().map(function (p) {
+        return [p.Titre || 'Projet sans titre', p.Phase || '', p.Etat || '', cheminDe(p.Structure_porteuse) || '', nomsPersonnes(p.Porteurs) || '', p.Echeance && !masque('Echeance') ? dateTexte(p.Echeance) : '', p.Avancement === null || p.Avancement === undefined ? '' : p.Avancement]
+          .concat(natifs.map(function (c) { return valeurNative(c[0], p) || ''; }), perso.map(function (c) { return valeurPerso(c, p) || ''; }));
+      })));
+    }
+  });
 
   function carteProjet(p) {
     var badges = '<li>' + badge(p.Phase, COULEUR_PHASE[p.Phase]) + '</li><li>' + badge(p.Etat, COULEUR_ETAT[p.Etat]) + '</li>';

@@ -381,3 +381,9 @@ body {
 /* Champs d'une même rangée alignés sur le bas de leur cadre, bouton compris. */
 .fr-fieldset > .fr-fieldset__element--inline { align-self: flex-end; }
 .sp-ajout.sp-ajout.sp-ajout > * { margin-bottom: 0; }
+
+/* Impression de la banque : le titre et les cartes. */
+@media print {
+  #entete, #pied, #sp-demo, .sp-filtres, #sp-app > .fr-alert { display: none !important; }
+  .sp-cartes .fr-card { break-inside: avoid; }
+}
