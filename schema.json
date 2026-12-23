@@ -286,6 +286,62 @@
     }
    },
    {
+    "id": "Bilan",
+    "type": "Text",
+    "label": "Bilan",
+    "facultatif": true,
+    "widgetOptions": {
+     "widget": "TextBox",
+     "wrap": true
+    }
+   },
+   {
+    "id": "Reussites",
+    "type": "Text",
+    "label": "Ce qui a marché",
+    "facultatif": true,
+    "widgetOptions": {
+     "widget": "TextBox",
+     "wrap": true
+    }
+   },
+   {
+    "id": "Difficultes",
+    "type": "Text",
+    "label": "Ce qui a été difficile",
+    "facultatif": true,
+    "widgetOptions": {
+     "widget": "TextBox",
+     "wrap": true
+    }
+   },
+   {
+    "id": "A_refaire",
+    "type": "Text",
+    "label": "À refaire autrement",
+    "facultatif": true,
+    "widgetOptions": {
+     "widget": "TextBox",
+     "wrap": true
+    }
+   },
+   {
+    "id": "Reutilisable",
+    "type": "Text",
+    "label": "Réutilisable par d’autres",
+    "facultatif": true,
+    "widgetOptions": {
+     "widget": "TextBox",
+     "wrap": true
+    }
+   },
+   {
+    "id": "Bilan_catalogue",
+    "type": "Bool",
+    "label": "Bilan montré dans le catalogue",
+    "facultatif": true
+   },
+   {
     "id": "Cree_par",
     "type": "Text",
     "formula": "(user.Email or \"\").strip().lower()",
@@ -792,6 +848,83 @@
     "formula": "[p.Email for p in list($Responsables) + list($Membres) if p.Email]",
     "label": "Membres et responsables (calculé)"
    }
+  ],
+  "Indicateurs": [
+   {
+    "id": "Projet",
+    "type": "Ref:Projets",
+    "visibleCol": "Titre"
+   },
+   {
+    "id": "Nom",
+    "type": "Text",
+    "label": "Ce qui est mesuré"
+   },
+   {
+    "id": "Unite",
+    "type": "Text",
+    "label": "Unité"
+   },
+   {
+    "id": "Depart",
+    "type": "Numeric",
+    "label": "Point de départ"
+   },
+   {
+    "id": "Cible",
+    "type": "Numeric"
+   },
+   {
+    "id": "Valeur",
+    "type": "Numeric",
+    "label": "Valeur du jour"
+   },
+   {
+    "id": "Releve_le",
+    "type": "Date",
+    "label": "Relevé le"
+   },
+   {
+    "id": "Cree_par",
+    "type": "Text",
+    "formula": "(user.Email or \"\").strip().lower()",
+    "label": "Créé par"
+   },
+   {
+    "id": "Acces",
+    "type": "ChoiceList",
+    "isFormula": true,
+    "formula": "list($Projet.Acces)",
+    "label": "Droits d'édition (calculé)"
+   },
+   {
+    "id": "Lecteurs",
+    "type": "ChoiceList",
+    "isFormula": true,
+    "formula": "list($Projet.Lecteurs)",
+    "label": "Droits de lecture (calculé)"
+   },
+   {
+    "id": "Visibilite",
+    "type": "Text",
+    "isFormula": true,
+    "formula": "$Projet.Visibilite",
+    "label": "Visibilité (du projet)"
+   },
+   {
+    "id": "Contributeurs",
+    "type": "ChoiceList",
+    "isFormula": true,
+    "formula": "list($Projet.Contributeurs)",
+    "label": "Droits de contribution (calculé)"
+   },
+   {
+    "id": "Admins",
+    "type": "ChoiceList",
+    "isFormula": true,
+    "formula": "list($Projet.Admins)",
+    "label": "Rôle Administration (calculé)"
+   }
   ]
  },
  "acl": {
@@ -890,6 +1023,16 @@
     "id": 21,
     "tableId": "Volets",
     "colIds": "Acces,Lecteurs,Cree_par,Contributeurs,Admins,Equipe_volet"
+   },
+   {
+    "id": 22,
+    "tableId": "Indicateurs",
+    "colIds": "*"
+   },
+   {
+    "id": 23,
+    "tableId": "Indicateurs",
+    "colIds": "Acces,Lecteurs,Cree_par,Contributeurs,Admins"
    }
   ],
   "rules": [
@@ -1624,7 +1767,102 @@
     "memo": "Projet en fiche seule : documents réservés à l’équipe",
     "rulePos": 24.1,
     "apres": "Projet restreint : invisible"
+   },
+   {
+    "resource": 23,
+    "aclFormula": "user.Access not in [OWNER]",
+    "aclFormulaParsed": "[\"NotIn\", [\"Attr\", [\"Name\", \"user\"], \"Access\"], [\"List\", [\"Name\", \"OWNER\"]]]",
+    "permissionsText": "-R",
+    "rulePos": 50.0,
+    "memo": "Colonnes techniques : administrateurs seulement",
+    "userAttributes": ""
+   },
+   {
+    "resource": 22,
+    "aclFormula": "user.Access in [OWNER]",
+    "permissionsText": "+CRUDS",
+    "memo": "Administrateur : tout",
+    "rulePos": 51.0
+   },
+   {
+    "resource": 22,
+    "aclFormula": "user.Email.lower() in rec.Admins",
+    "permissionsText": "+CRUD",
+    "memo": "Rôle Administration : voit et gère tous les projets",
+    "rulePos": 51.5
+   },
+   {
+    "resource": 22,
+    "aclFormula": "not user.IsLoggedIn",
+    "permissionsText": "-R",
+    "memo": "Indicateurs des projets : jamais lisibles sans compte (document public)",
+    "rulePos": 51.7
+   },
+   {
+    "resource": 22,
+    "aclFormula": "user.Access in [EDITOR] and newRec.Projet != rec.Projet",
+    "permissionsText": "-U",
+    "memo": "Un indicateur ne change pas de projet",
+    "rulePos": 51.8
+   },
+   {
+    "resource": 22,
+    "aclFormula": "user.Access in [EDITOR] and user.Email.lower() in rec.Acces",
+    "aclFormulaParsed": "[\"And\", [\"In\", [\"Attr\", [\"Name\", \"user\"], \"Access\"], [\"List\", [\"Name\", \"EDITOR\"]]], [\"In\", [\"Call\", [\"Attr\", [\"Attr\", [\"Name\", \"user\"], \"Email\"], \"lower\"]], [\"Attr\", [\"Name\", \"rec\"], \"Acces\"]]]",
+    "permissionsText": "+CRUD",
+    "rulePos": 52.0,
+    "memo": "Co-porteurs : gèrent les éléments de leur projet",
+    "userAttributes": ""
+   },
+   {
+    "resource": 22,
+    "aclFormula": "user.Access in [EDITOR] and user.Email.lower() in rec.Contributeurs and rec.Cree_par == user.Email.lower()",
+    "aclFormulaParsed": "[\"And\", [\"In\", [\"Attr\", [\"Name\", \"user\"], \"Access\"], [\"List\", [\"Name\", \"EDITOR\"]]], [\"In\", [\"Call\", [\"Attr\", [\"Attr\", [\"Name\", \"user\"], \"Email\"], \"lower\"]], [\"Attr\", [\"Name\", \"rec\"], \"Contributeurs\"]], [\"Eq\", [\"Attr\", [\"Name\", \"rec\"], \"Cree_par\"], [\"Call\", [\"Attr\", [\"Attr\", [\"Name\", \"user\"], \"Email\"], \"lower\"]]]]",
+    "permissionsText": "+CRUD",
+    "rulePos": 52.3,
+    "memo": "Équipe : gère ce qu'elle a créé",
+    "userAttributes": ""
+   },
+   {
+    "resource": 22,
+    "aclFormula": "user.Access in [EDITOR] and user.Email.lower() in rec.Contributeurs",
+    "aclFormulaParsed": "[\"And\", [\"In\", [\"Attr\", [\"Name\", \"user\"], \"Access\"], [\"List\", [\"Name\", \"EDITOR\"]]], [\"In\", [\"Call\", [\"Attr\", [\"Attr\", [\"Name\", \"user\"], \"Email\"], \"lower\"]], [\"Attr\", [\"Name\", \"rec\"], \"Contributeurs\"]]]",
+    "permissionsText": "+CRU",
+    "rulePos": 52.6,
+    "memo": "Équipe : ajoute et met à jour, sans supprimer le travail des autres",
+    "userAttributes": ""
+   },
+   {
+    "resource": 22,
+    "aclFormula": "rec.Visibilite == \"Restreint\" and user.Email.lower() not in rec.Lecteurs",
+    "permissionsText": "-CRUDS",
+    "memo": "Projet restreint : invisible",
+    "rulePos": 53.0
+   },
+   {
+    "resource": 22,
+    "aclFormula": "rec.Visibilite == \"Fiche seule\" and user.Email.lower() not in rec.Lecteurs",
+    "permissionsText": "-CRUDS",
+    "memo": "Projet en fiche seule : indicateurs réservés à l’équipe",
+    "rulePos": 53.5
+   },
+   {
+    "resource": 22,
+    "aclFormula": "user.Access in [EDITOR, VIEWER]",
+    "permissionsText": "+R",
+    "memo": "Consultation",
+    "rulePos": 54.0
+   },
+   {
+    "resource": 22,
+    "aclFormula": "True",
+    "permissionsText": "-CRUDS",
+    "memo": "Par défaut : rien",
+    "rulePos": 55.0
    }
   ]
- }
+ },
+ "facultatives": [
+  "Indicateurs"
+ ]
 }

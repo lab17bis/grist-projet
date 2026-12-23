@@ -69,13 +69,15 @@
     }
   }
   var TABLES = ['Structures', 'Personnes', 'Comptes', 'Parametres', 'Projets', 'Actions', 'Journal', 'Documents', 'Volets'];
+  // Table ajoutée en version 2, facultative : son absence ne gêne rien, elle est seulement proposée au propriétaire.
+  var FACULTATIVES = ['Indicateurs'];
   // Reunions est la table de l'outil Réunions (grist-reunion), partagée : lue si elle existe, jamais créée ici.
   // Decisions et Actions_reunion (grist-reunion) sont lues si elles existent : les décisions et actions des réunions
   // rattachées à un projet s'affichent dans sa fiche, sans être recopiées.
   // Budgets est la table du suivi budgétaire (grist-budget), partagée : lue si elle existe, jamais créée ni modifiée ici.
   // Les règles d'accès de grist-budget décident de ce qui arrive : le détail pour l'équipe d'un budget, les colonnes
   // publiques des budgets communiqués pour les autres.
-  var TABLES_LUES = TABLES.concat(['Reunions', 'Decisions', 'Actions_reunion', 'Budgets']);
+  var TABLES_LUES = TABLES.concat(FACULTATIVES, ['Reunions', 'Decisions', 'Actions_reunion', 'Budgets']);
 
   // ---------------------------------------------------------------------------
   // État de l'application
@@ -215,7 +217,7 @@
     return fetch('donnees-fictives/exemple.json')
       .then(function (r) { return r.json(); })
       .then(function (json) {
-        var champsDate = ['Echeance', 'Debut', 'Fin', 'Date_debut', 'Date'];
+        var champsDate = ['Echeance', 'Debut', 'Fin', 'Date_debut', 'Date', 'Releve_le'];
         TABLES_LUES.forEach(function (t) {
           data[t] = (json[t] || []).map(function (l) {
             var copie = Object.assign({}, l);
@@ -1415,7 +1417,7 @@
     else if (etat.onglet === 'journal') contenu = ongletJournal(p, jour);
     else if (etat.onglet === 'documents') contenu = ongletDocuments(p, docs);
     else if (etat.onglet === 'rendezvous' && rdvActif()) contenu = ongletRendezVous(p, rdvDu(id));
-    else contenu = (PUBLIC || modeCatalogue() ? '' : syntheseProjet(p, acts, jour, docs)) + ongletPresentation(p);
+    else contenu = blocBilan(p) + (PUBLIC || modeCatalogue() ? '' : syntheseProjet(p, acts, jour, docs)) + ongletPresentation(p);
     return html + window.NavLab.panneau('sp-o', liens, contenu);
   }
 
@@ -1551,7 +1553,95 @@
           '<span class="sp-jauge" aria-hidden="true"><span style="width:' + pc + '%"></span></span><span class="fr-text--xs">' + (av.length ? pc + ' %' + (r ? ' · <strong>' + r + ' en retard</strong>' : '') : 'Aucune action') + '</span></li>';
       }).join('') + '</ul></section>';
     }
-    return h + blocBudgets(p);
+    return h + blocIndicateurs(p) + blocBudgets(p);
+  }
+
+  // --- Bilan : quatre questions courtes quand le projet se termine ---------------
+  var QUESTIONS_BILAN = [['Reussites', 'Ce qui a marché', 'Qu\'est-ce qui a marché ?', 'Ce que vous referiez à l\'identique.'], ['Difficultes', 'Ce qui a été difficile', 'Qu\'est-ce qui a été difficile ?', ''],
+    ['A_refaire', 'À refaire autrement', 'Que faudrait-il refaire autrement ?', ''], ['Reutilisable', 'Réutilisable par d\'autres', 'Qu\'est-ce que d\'autres peuvent réutiliser ?', 'Un élément par ligne. Pour un lien : « Livret d\'accueil : https://… ».']];
+  function bilanActif() { return DEMO || aColonne('Projets', 'Bilan'); }
+  function bilanRempli(p) { return [p.Bilan].concat(QUESTIONS_BILAN.map(function (q) { return p[q[0]]; })).some(function (v) { return typeof v === 'string' && v.trim(); }); }
+  // Texte saisi, avec ses liens cliquables : « Titre : https://… » devient un lien portant ce titre.
+  function texteAvecLiens(t) {
+    var l = String(t || '').split(/\r?\n/).filter(function (x) { return x.trim(); });
+    var h = l.map(function (x) {
+      var m = /^(.*?)[\s:–-]*\b(https?:\/\/[^\s<>"']+)\s*$/.exec(x);
+      return m && lienSur(m[2]) ? '<a class="fr-link" href="' + esc(m[2]) + '" target="_blank" rel="noopener noreferrer">' + esc(m[1].trim() || m[2]) + '</a>' : esc(x);
+    });
+    return h.length > 1 ? '<ul class="sp-bilan__liste"><li>' + h.join('</li><li>') + '</li></ul>' : '<p class="sp-texte fr-mb-0">' + (h[0] || '') + '</p>';
+  }
+  function blocBilan(p) {
+    if (!bilanActif()) return '';
+    if (PUBLIC && !p.Bilan_catalogue) return '';
+    if (etat.editionBilan === p.id && !PUBLIC) return formulaireBilan(p);
+    var plein = bilanRempli(p), finit = p.Phase === 'Bilan' || p.Phase === 'Clos' || p.Etat === 'Terminé';
+    if (!plein) {
+      if (!finit || PUBLIC || modeCatalogue()) return '';
+      return '<div class="fr-callout sp-bilan-invite"><h2 class="fr-callout__title fr-h5">Ce projet se termine : que faut-il en retenir ?</h2>' +
+        '<p class="fr-callout__text">Quatre questions courtes, toutes facultatives. Le bilan sert à l\'équipe suivante.</p>' +
+        '<button type="button" class="fr-btn" data-action="editer-bilan" data-id="' + p.id + '">Écrire le bilan</button></div>';
+    }
+    var h = '<section class="sp-bilan" aria-labelledby="sp-bilan-titre"><h2 class="fr-h4" id="sp-bilan-titre">Bilan du projet</h2>' +
+      (p.Bilan ? '<p class="sp-texte sp-bilan__resume">' + esc(p.Bilan) + '</p>' : '') + '<div class="sp-bilan__grille">' + QUESTIONS_BILAN.filter(function (q) { return String(p[q[0]] || '').trim(); }).map(function (q) {
+        return '<div class="sp-bilan__case"><h3 class="fr-h6">' + esc(q[1]) + '</h3>' + texteAvecLiens(p[q[0]]) + '</div>';
+      }).join('') + '</div>';
+    if (!PUBLIC && !modeCatalogue()) h += '<div class="sp-actions-ligne"><button type="button" class="fr-btn fr-btn--sm fr-btn--secondary fr-icon-edit-line fr-btn--icon-left" data-action="editer-bilan" data-id="' + p.id + '">Modifier le bilan</button>' +
+      '<span class="fr-text--sm fr-mb-0">' + (p.Bilan_catalogue ? 'Montré dans le catalogue des projets.' : 'Visible dans cette fiche seulement.') + '</span></div>';
+    return h + '</section>';
+  }
+  function formulaireBilan(p) {
+    var cle = 'bilan-' + p.id, b = brouillon(cle);
+    if (!b._init) { b._init = true; ['Bilan'].concat(QUESTIONS_BILAN.map(function (q) { return q[0]; })).forEach(function (c) { b[c] = p[c] || ''; }); b.Bilan_catalogue = !!p.Bilan_catalogue; }
+    function zone(c, lib, aide, n) {
+      return '<div class="fr-input-group"><label class="fr-label" for="bi-' + c + '">' + esc(lib) + (aide ? '<span class="fr-hint-text">' + esc(aide) + '</span>' : '') + '</label>' +
+        '<textarea class="fr-input" id="bi-' + c + '" rows="' + n + '" data-brouillon="' + cle + '" data-champ="' + c + '">' + esc(b[c]) + '</textarea></div>';
+    }
+    return '<form class="sp-ajout sp-ajout--large" data-form="bilan" data-projet="' + p.id + '"><h2 class="fr-h5 fr-mb-1w">Bilan du projet</h2><p class="fr-hint-text fr-mb-2w">Tout est facultatif. Quelques phrases suffisent.</p>' +
+      zone('Bilan', 'En résumé, qu\'est-ce que le projet a changé ?', '', 2) + '<div class="sp-bilan__grille">' + QUESTIONS_BILAN.map(function (q) { return zone(q[0], q[2], q[3], 3); }).join('') + '</div>' +
+      '<div class="fr-checkbox-group fr-mb-3w"><input type="checkbox" id="bi-catalogue" data-brouillon-case="' + cle + '" data-champ="Bilan_catalogue"' + (b.Bilan_catalogue ? ' checked' : '') + '><label class="fr-label" for="bi-catalogue">Montrer ce bilan dans le catalogue<span class="fr-hint-text">' +
+        (p.Visibilite === 'Restreint' ? 'Ce projet est restreint : son bilan restera réservé aux personnes qui voient le projet.' : 'Le widget Catalogue lit directement ce projet : rien n\'est recopié. Ne citez pas de personne.') + '</span></label></div>' +
+      '<div class="sp-actions-ligne"><button class="fr-btn" type="submit">Enregistrer le bilan</button><button class="fr-btn fr-btn--tertiary" type="button" data-action="annuler-bilan">Annuler</button></div></form>';
+  }
+
+  // --- Ce que le projet change : trois indicateurs au plus -------------------------
+  var MAX_INDICATEURS = 3;
+  function indicateursActifs() { return DEMO || aTable('Indicateurs') && aColonne('Indicateurs', 'Nom'); }
+  function indicateursDu(id) { return (data.Indicateurs || []).filter(function (i) { return num(i.Projet) === id; }).sort(function (a, b) { return a.id - b.id; }); }
+  function nombreLu(v) { if (v === null || v === undefined || v === '') return null; var n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')); return isFinite(n) ? n : null; }
+  function mesureTexte(v, u) { return v === null ? '—' : v.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + (u ? '\u00a0' + u : ''); }
+  // Part du chemin entre le point de départ et la cible ; une cible plus basse que le départ (un délai à réduire) compte de la même façon.
+  function cheminParcouru(i) {
+    var d = nombreLu(i.Depart), c = nombreLu(i.Cible), v = nombreLu(i.Valeur);
+    if (d === null || c === null || v === null || d === c) return null;
+    return Math.round(100 * (v - d) / (c - d));
+  }
+  function blocIndicateurs(p) {
+    if (!indicateursActifs() || PUBLIC || modeCatalogue()) return '';
+    var l = indicateursDu(p.id), ed = etat.editionIndicateur && etat.editionIndicateur.projet === p.id ? etat.editionIndicateur : null;
+    var dernier = l.reduce(function (m, i) { return Math.max(m, i.Releve_le || 0); }, 0);
+    var h = '<section class="sp-synthese-volets sp-indicateurs" aria-labelledby="sp-ind-titre"><div class="sp-indicateurs__tete"><div><h3 class="fr-h6 fr-mb-0" id="sp-ind-titre">Ce que le projet change</h3>' +
+      '<p class="fr-text--xs fr-mb-0">' + (l.length ? (dernier ? 'Dernier relevé le ' + esc(dateTexte(dernier)) : 'Aucun relevé daté') : 'Un à trois résultats à suivre : ce qui change pour les usagers ou les agents, pas le nombre d\'actions faites.') + '</p></div>' +
+      (l.length < MAX_INDICATEURS && !(ed && !ed.id) ? '<button type="button" class="fr-btn fr-btn--sm fr-btn--secondary fr-icon-add-line fr-btn--icon-left" data-action="nouvel-indicateur" data-projet="' + p.id + '">Ajouter un indicateur</button>' : '') + '</div>';
+    if (l.length) h += '<ul class="sp-indicateurs__liste">' + l.map(function (i) {
+      if (ed && ed.id === i.id) return '<li>' + formulaireIndicateur(p, i) + '</li>';
+      var pc = cheminParcouru(i), borne = pc === null ? 0 : Math.max(0, Math.min(100, pc)), u = String(i.Unite || '');
+      return '<li><div class="sp-indicateur__ligne"><strong>' + esc(i.Nom || 'Indicateur sans nom') + '</strong><span class="sp-indicateur__valeur">' + esc(mesureTexte(nombreLu(i.Valeur), u)) + '</span></div>' +
+        '<span class="sp-jauge" aria-hidden="true"><span style="width:' + borne + '%"></span></span>' +
+        '<div class="sp-indicateur__ligne fr-text--xs fr-mb-0"><span>Départ : ' + esc(mesureTexte(nombreLu(i.Depart), u)) + '</span><span>' + (pc === null ? '' : pc < 0 ? 'En recul par rapport au départ' : pc >= 100 ? 'Cible atteinte' : pc + '\u00a0% du chemin parcouru') + '</span><span>Cible : ' + esc(mesureTexte(nombreLu(i.Cible), u)) + '</span></div>' +
+        '<div class="sp-actions-ligne"><button type="button" class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline fr-icon-edit-line fr-btn--icon-left" data-action="editer-indicateur" data-id="' + i.id + '" data-projet="' + p.id + '" aria-label="Mettre à jour : ' + esc(i.Nom || '') + '">Mettre à jour</button>' + boutonSuppression('Indicateurs', i.id) + '</div></li>';
+    }).join('') + '</ul>';
+    if (ed && !ed.id) h += formulaireIndicateur(p, null);
+    return h + '</section>';
+  }
+  function formulaireIndicateur(p, i) {
+    var cle = 'indicateur-' + (i ? i.id : 'n' + p.id), b = brouillon(cle);
+    if (!b._init) { b._init = true; ['Nom', 'Unite', 'Depart', 'Cible', 'Valeur'].forEach(function (c) { b[c] = i && i[c] !== null && i[c] !== undefined ? String(i[c]).replace('.', c === 'Nom' || c === 'Unite' ? '.' : ',') : ''; }); }
+    function champ(c, lib, aide, large) {
+      return '<div class="fr-input-group"><label class="fr-label" for="in-' + c + '">' + esc(lib) + (aide ? '<span class="fr-hint-text">' + esc(aide) + '</span>' : '') + '</label><input class="fr-input" id="in-' + c + '"' + (large ? '' : c === 'Unite' ? '' : ' inputmode="decimal"') + ' data-brouillon="' + cle + '" data-champ="' + c + '" value="' + esc(b[c]) + '"></div>';
+    }
+    return '<form class="sp-ajout sp-ajout--large" novalidate data-form="indicateur" data-projet="' + p.id + '" data-id="' + (i ? i.id : '') + '">' + champ('Nom', 'Ce qui est mesuré', 'Par exemple : délai avant l\'ouverture des accès', true) +
+      '<div class="sp-indicateurs__champs">' + champ('Depart', 'Point de départ', '') + champ('Cible', 'Cible', '') + champ('Valeur', 'Valeur du jour', '') + champ('Unite', 'Unité', '') + '</div>' +
+      '<div class="sp-actions-ligne"><button class="fr-btn" type="submit">' + (i ? 'Enregistrer' : 'Ajouter l\'indicateur') + '</button><button class="fr-btn fr-btn--tertiary" type="button" data-action="annuler-indicateur">Annuler</button></div></form>';
   }
 
   // --- Budget du projet (lecture seule, depuis grist-budget) ---------------------
@@ -2783,13 +2873,15 @@
     return !DEMO && !PUBLIC && meta.lu && !colonnesMasquees() && aTable('Actions') && aTable('Personnes') && (!aColonne('Actions', 'Parent') || !aColonne('Personnes', 'Role') || !aColonne('Projets', 'Admins') ||
       !aTable('Volets') || !aColonne('Actions', 'Volet') || reglesSecuriteManquantes() || reglesVoletsManquantes());
   }
+  // Bilan et indicateurs : facultatifs. Proposés à un propriétaire seulement (lui seul lit les règles d'accès), sans rien annoncer aux autres.
+  function nouveautesFacultatives() { return !DEMO && !PUBLIC && meta.lu && !!meta.memosACL && !colonnesMasquees() && aTable('Projets') && aTable('Personnes') && (!aColonne('Projets', 'Bilan') || !aTable('Indicateurs')); }
   // Volets et « Fiche seule » : règles d'accès propres à cette version (lisibles par les propriétaires seulement).
   function colonneDoc(table, col) {
     var t = (meta.tables || []).filter(function (x) { return x.tableId === table; })[0];
     return t ? (meta.colonnes || []).filter(function (c) { return c.parentId === t.id && c.colId === col; })[0] || null : null;
   }
   // Ressources dont toutes les règles arrivent avec cette version : celles des tables ajoutées après coup.
-  function nouvellesRegles(r) { return r.tableId === 'Volets'; }
+  function nouvellesRegles(r) { return r.tableId === 'Volets' || FACULTATIVES.indexOf(r.tableId) >= 0; }
   function reglesVoletsManquantes() {
     if (!meta.memosACL || !aTable('Volets')) return false;
     return !meta.memosACL.some(function (m) { return /^Projet en fiche seule/.test(m); }) ||
@@ -2812,7 +2904,7 @@
     if (DEMO || PUBLIC || !meta.lu || !aTable('Projets') || !schemaCache || colonnesMasquees()) return null;
     var tables = TABLES.filter(function (t) { return !aTable(t); });
     // La colonne des réglages est créée au premier enregistrement : elle ne manque pas.
-    var cols = colonnesManquantes(schemaCache).filter(function (m) { return m.c.id !== NOM_COLONNE_CONFIG; });
+    var cols = colonnesManquantes(schemaCache).filter(function (m) { return m.c.id !== NOM_COLONNE_CONFIG && !m.c.facultatif; });
     return tables.length || cols.length ? { tables: tables, cols: cols } : null;
   }
   var CONSEIL_RENOMMER = 'Si l\'une de vos colonnes contient déjà cette information sous un autre nom (par exemple <code>Nom</code> au lieu de <code>Titre</code>), renommez-la d\'abord dans Grist avec le nom attendu : ses données seront reprises.';
@@ -2834,7 +2926,7 @@
       '<button type="button" class="fr-btn fr-btn--sm" data-action="completer-document">Compléter le document</button></div></div>';
   }
   function bandeauMiseAJour() {
-    if (!miseAJourNecessaire()) return bandeauComplement();
+    if (!miseAJourNecessaire()) return bandeauComplement() || (nouveautesFacultatives() ? '<div class="fr-notice fr-notice--info sp-notice"><div class="fr-container"><div class="fr-notice__body"><p class="fr-notice__title">Nouveau, facultatif : un bilan à la clôture d\'un projet, et jusqu\'à trois indicateurs par projet. L\'ajout crée six colonnes dans <code>Projets</code> et une table <code>Indicateurs</code>, avec les mêmes règles d\'accès que le projet. Rien n\'est supprimé ni renommé. <button type="button" class="fr-link" data-action="mettre-a-jour">Ajouter au document</button></p></div></div></div>' : '');
     var seulesRegles = aColonne('Actions', 'Parent') && aColonne('Personnes', 'Role') && aColonne('Projets', 'Admins') && aTable('Volets') && aColonne('Actions', 'Volet') && !reglesVoletsManquantes();
     var volets = !aTable('Volets') || !aColonne('Actions', 'Volet') || reglesVoletsManquantes();
     return '<div class="fr-notice fr-notice--info sp-notice"><div class="fr-container"><div class="fr-notice__body">' +
@@ -2855,7 +2947,7 @@
       sch = j;
       // Tables de l'outil absentes (Volets, ajoutée après coup) : créées avec leurs colonnes simples,
       // puis traitées comme des colonnes manquantes pour les références et les formules.
-      nouvelles = TABLES.filter(function (t) { return sch.tables[t] && !aTable(t); });
+      nouvelles = TABLES.concat(FACULTATIVES).filter(function (t) { return sch.tables[t] && !aTable(t); });
       if (!nouvelles.length) return null;
       return grist.docApi.applyUserActions(nouvelles.map(function (t) {
         return ['AddTable', t, sch.tables[t].filter(function (c) { return !estRef(c) && !c.isFormula; }).map(function (c) {
@@ -2956,7 +3048,7 @@
         throw err;
       });
     }).then(function () {
-      etat.alerte = { type: 'success', texte: 'Document mis à jour. Les propriétaires attribuent le rôle « Administration » dans les réglages.' };
+      etat.alerte = { type: 'success', texte: 'Document mis à jour. ' + (nouvelles.indexOf('Indicateurs') >= 0 ? 'Le bilan et les indicateurs sont disponibles dans la fiche de chaque projet.' : 'Les propriétaires attribuent le rôle « Administration » dans les réglages.') };
       return charger().then(rendre);
     }).catch(function (err) {
       etat.alerte = { type: 'error', texte: 'Mise à jour impossible : seuls les propriétaires du document peuvent ajouter des colonnes et des règles. (' + ((err && err.message) || err) + ')' };
@@ -2994,10 +3086,7 @@
       [actifs.filter(endormi).length, 'sans activité depuis ' + JOURS_ALERTE + ' jours ou plus', 'warning'],
       [actifs.filter(enRetard).length, 'à échéance dépassée', 'warning']
     ];
-    html += '<ul class="sp-chiffres">' + chiffres.map(function (c) {
-      return '<li class="sp-chiffre' + (c[2] && c[0] ? ' sp-chiffre--' + c[2] : '') + '"><span class="sp-chiffre__valeur">' + c[0] +
-        '</span><span class="sp-chiffre__libelle">' + esc(c[1]) + '</span></li>';
-    }).join('') + '</ul>';
+    html += window.NavLab.chiffres(chiffres.map(function (c) { return { n: c[0], lib: c[1], etat: c[0] ? { error: 'rouge', warning: 'orange' }[c[2]] : '' }; }));
     // Sommaire : la vue est longue, on va directement à la rubrique voulue (boutons, pour ne pas changer d'écran).
     html += '<nav class="sp-pil-sommaire" aria-label="Rubriques de la vue d\'ensemble"><span class="fr-text--sm fr-mb-0">Aller à\u00a0:</span>' +
       (chargeVisible() ? [['responsables', 'Par responsable']] : []).concat([['relancer', 'Projets à relancer'], ['jalons', 'Jalons'], ['actions', 'Actions en retard'], ['phases', 'Par phase'], ['calendrier', 'Calendrier'], ['structures', 'Par structure']]).map(function (x) {
@@ -3406,6 +3495,10 @@
     else if (a === 'editer-volet') { etat.editionVolet = { projet: num(el.getAttribute('data-projet')), id: num(el.getAttribute('data-id')) }; etat.alerte = null; rendre(); var ev = document.querySelector('[data-form="volet"] input'); if (ev) ev.focus(); }
     else if (a === 'annuler-volet') { if (etat.editionVolet) delete etat.brouillons['volet-' + (etat.editionVolet.id || 'n' + etat.editionVolet.projet)]; etat.editionVolet = null; rendre(); }
     else if (a === 'filtrer-volet') { etat.filtreVolet[num(el.getAttribute('data-projet'))] = el.getAttribute('data-id'); rendre(); var fl = document.getElementById('f-volet-' + el.getAttribute('data-projet')); if (fl) fl.focus(); }
+    else if (a === 'editer-bilan') { etat.editionBilan = num(el.getAttribute('data-id')); delete etat.brouillons['bilan-' + etat.editionBilan]; etat.alerte = null; rendre(); var zb = document.getElementById('bi-Bilan'); if (zb) zb.focus(); }
+    else if (a === 'annuler-bilan') { etat.editionBilan = null; rendre(); var bb = document.querySelector('[data-action="editer-bilan"]'); if (bb) bb.focus(); }
+    else if (a === 'nouvel-indicateur' || a === 'editer-indicateur') { etat.editionIndicateur = { projet: num(el.getAttribute('data-projet')), id: num(el.getAttribute('data-id')) || null }; delete etat.brouillons['indicateur-' + (etat.editionIndicateur.id || 'n' + etat.editionIndicateur.projet)]; etat.alerte = null; rendre(); var zi = document.getElementById(etat.editionIndicateur.id ? 'in-Valeur' : 'in-Nom'); if (zi) zi.focus(); }
+    else if (a === 'annuler-indicateur') { etat.editionIndicateur = null; rendre(); var bi = document.getElementById('sp-ind-titre'); if (bi) { bi.setAttribute('tabindex', '-1'); bi.focus(); } }
     else if (a === 'mettre-a-jour') { mettreAJour(); }
     else if (a === 'completer-document') { el.disabled = true; installer(false); }
     else if (a === 'retro') { var idr = num(el.getAttribute('data-id')); etat.retro = etat.retro === idr ? null : idr; etat.alerte = null; rendre(); var pr = document.querySelector('.sp-retro'); if (pr) pr.scrollIntoView({ block: 'nearest' }); }
@@ -3655,6 +3748,8 @@
       if (el.checked) etat.form.Thematiques.push(t);
     } else if (el.hasAttribute('data-champ-form') && etat.form) {
       etat.form[el.getAttribute('data-champ-form')] = el.value;
+    } else if (el.hasAttribute('data-brouillon-case')) {
+      brouillon(el.getAttribute('data-brouillon-case'))[el.getAttribute('data-champ')] = el.checked;
     } else if (el.hasAttribute('data-brouillon')) {
       brouillon(el.getAttribute('data-brouillon'))[el.getAttribute('data-champ')] = el.value;
       if (el.hasAttribute('data-rafraichir')) rendre();
@@ -3685,6 +3780,24 @@
     if (type === 'mon-profil') { enregistrerMonProfil(); return; }
     if (type === 'edit-action') { enregistrerAction(num(form.getAttribute('data-id'))); return; }
     if (type === 'volet') { enregistrerVolet(num(form.getAttribute('data-id')), pid); return; }
+    if (type === 'bilan') {
+      var bb = brouillon('bilan-' + pid), cb = {};
+      ['Bilan'].concat(QUESTIONS_BILAN.map(function (q) { return q[0]; })).forEach(function (c) { cb[c] = String(bb[c] || '').trim(); });
+      cb.Bilan_catalogue = !!bb.Bilan_catalogue;
+      executer([['UpdateRecord', 'Projets', pid, seulementColonnes('Projets', cb)]], 'Bilan enregistré.', function () { etat.editionBilan = null; delete etat.brouillons['bilan-' + pid]; });
+      return;
+    }
+    if (type === 'indicateur') {
+      var idI = num(form.getAttribute('data-id')), cleI = 'indicateur-' + (idI || 'n' + pid), bi = brouillon(cleI), mq = [];
+      if (!String(bi.Nom || '').trim()) mq.push([document.getElementById('in-Nom'), 'Dites ce qui est mesuré.']);
+      [['Depart', 'Donnez un nombre pour le point de départ.'], ['Cible', 'Donnez un nombre pour la cible.'], ['Valeur', 'Donnez un nombre pour la valeur du jour.']].forEach(function (c) { if (nombreLu(bi[c[0]]) === null) mq.push([document.getElementById('in-' + c[0]), c[1]]); });
+      if (!mq.length && nombreLu(bi.Depart) === nombreLu(bi.Cible)) mq.push([document.getElementById('in-Cible'), 'La cible doit être différente du point de départ.']);
+      if (window.ErgoLab.erreurs(mq)) return;
+      var ci = { Nom: String(bi.Nom).trim(), Unite: String(bi.Unite || '').trim(), Depart: nombreLu(bi.Depart), Cible: nombreLu(bi.Cible), Valeur: nombreLu(bi.Valeur), Releve_le: Math.floor(aujourdhuiSec() / 86400) * 86400 };
+      if (!idI) ci.Projet = pid;
+      executer([idI ? ['UpdateRecord', 'Indicateurs', idI, ci] : ['AddRecord', 'Indicateurs', null, ci]], idI ? 'Indicateur mis à jour.' : 'Indicateur ajouté.', function () { etat.editionIndicateur = null; delete etat.brouillons[cleI]; });
+      return;
+    }
     if (type === 'edit-rdv') { enregistrerRdv(num(form.getAttribute('data-id')), pid); return; }
 
     var cle = type + '-' + pid;
@@ -3727,7 +3840,7 @@
   var ficheCourante = null;
   window.addEventListener('hashchange', function () {
     if (etat.garderAlerte) etat.garderAlerte = false; else etat.alerte = null;
-    etat.suppression = null; etat.ajout = null; etat.doublon = null; etat.pasMoi = null; etat.editionAction = null; etat.editionRdv = null; etat.retro = null; etat.editionVolet = null;
+    etat.suppression = null; etat.ajout = null; etat.doublon = null; etat.pasMoi = null; etat.editionAction = null; etat.editionRdv = null; etat.retro = null; etat.editionVolet = null; etat.editionBilan = null; etat.editionIndicateur = null;
     var r = route();
     if (r.vue !== 'profil') etat.profilForm = null;
     if (r.vue !== 'form') etat.formComplet = false;

@@ -48,6 +48,13 @@ Un projet se découpe en **volets** (axes, chantiers, dimensions), utiles quand 
 - **Écriture réservée** (case à cocher par volet) : seuls les responsables et les membres du volet modifient ses actions ; les porteurs du projet gardent la main. Tout le monde continue de **voir** l'ensemble du projet. C'est une règle d'accès de Grist (colonne calculée `Actions.Contributeurs`), pas un simple affichage.
 - Les porteurs créent, modifient et suppriment les volets ; les responsables d'un volet le mettent à jour. Supprimer un volet garde ses actions, hors volet.
 
+### Le bilan et les indicateurs
+
+- **Bilan** : quatre questions courtes à la fin d'un projet (ce qui a marché, ce qui a été difficile, à refaire autrement, réutilisable par d'autres). Il reste dans la fiche, sauf si la case *Montrer ce bilan dans le catalogue* est cochée : [grist-catalogue](https://github.com/lab17bis/grist-catalogue), posé sur la table `Projets`, prépare alors un catalogue des bilans.
+- **Indicateurs** : ce que le projet mesure, avec un départ, une cible, une valeur et la date du relevé.
+
+Un document installé avant la version 2 n'a ni la table `Indicateurs` ni les colonnes du bilan : le widget propose aux propriétaires de les ajouter, avec leurs règles d'accès.
+
 ### Les droits
 
 - L'annuaire se construit à l'usage : une personne qui déclare un projet ou y est ajoutée rejoint l'annuaire.
@@ -59,11 +66,11 @@ Un projet se découpe en **volets** (axes, chantiers, dimensions), utiles quand 
 
 L'outil s'utilise **dans Grist**, et chaque personne doit y être connectée : le document Grist est l'espace, on y invite les membres de l'équipe. Il peut en plus publier une **banque des projets en lecture seule** sur une page publique (voir « Page publique » plus bas) : seuls les projets non restreints y figurent.
 
-Démonstration avec des données fictives (rien n'est enregistré) : <https://lab17bis.github.io/grist-projet/v1/>
+Démonstration avec des données fictives (rien n'est enregistré) : <https://lab17bis.github.io/grist-projet/v2/>
 
 ## Le brancher en 3 minutes
 
-1. **Ajouter le widget** : dans un document Grist, même vide, ajoutez une page *Personnalisé* sur n'importe quelle table, avec l'adresse `https://lab17bis.github.io/grist-projet/v1/` et l'**accès complet au document**.
+1. **Ajouter le widget** : dans un document Grist, même vide, ajoutez une page *Personnalisé* sur n'importe quelle table, avec l'adresse `https://lab17bis.github.io/grist-projet/v2/` et l'**accès complet au document**.
 2. **Installer** : le widget propose *Créer les tables*, ou *avec un exemple fictif*. Il crée les tables, leurs formules et les **règles d'accès** qui protègent les projets restreints (schéma : [`schema.json`](schema.json)). À faire par un propriétaire du document. Les tables existantes ne sont pas modifiées ; si le document a déjà des règles pour ces tables, elles ne sont pas remplacées.
 3. **Régler** : dans la barre de l'éditeur, en haut du widget, ouvrez *Réglages*, puis enregistrez.
 4. **Inviter** les personnes dans le document (*Partager*), en éditeur pour les contributeurs, en lecteur pour la consultation.
@@ -117,7 +124,8 @@ Les réglages sont enregistrés en JSON dans la **description de la colonne `Con
 
 | Dossier ou fichier | Rôle |
 | --- | --- |
-| `v1/` | Version stable figée, servie à l'adresse `…/v1/`. Ne pas modifier à la main. |
+| `v2/` | Version stable figée, servie à l'adresse `…/v2/`. Ne pas modifier à la main. |
+| `v1/` | Version précédente, toujours servie pour les documents qui l'utilisent. Ne pas modifier à la main. |
 | `outils/figer-version.sh` | Copie la version en cours dans `vN/`. |
 | `index.html`, `app.js`, `app.css` | L'application : banque des projets, fiche projet, mon travail, déclaration, vue d'ensemble, réglages |
 | `commun/` | En-tête et pied de page configurables, communs aux outils `grist-*` |
@@ -151,7 +159,11 @@ L'onglet *Statistiques* de l'éditeur compte les affichages des pages du documen
 
 ## Version stable et version en cours
 
-Dans Grist, utilisez l'adresse de la **version stable** : `https://lab17bis.github.io/grist-projet/v1/`. Elle ne change que pour corriger un défaut, sans toucher aux tables ni aux réglages. Une évolution qui les modifie paraît sous une nouvelle adresse (`v2/`) : les documents déjà en service restent sur `v1/` tant que vous ne changez pas l'adresse du widget.
+Dans Grist, utilisez l'adresse de la **version stable** : `https://lab17bis.github.io/grist-projet/v2/`. Elle ne change que pour corriger un défaut, sans toucher aux tables ni aux réglages. Une évolution qui les modifie paraît sous une nouvelle adresse (`v3/`) : les documents déjà en service gardent leur version tant que vous ne changez pas l'adresse du widget.
+
+### Passer de la version 1 à la version 2
+
+Dans le panneau de la vue Grist (*Widget personnalisé › URL*), remplacez `v1` par `v2` dans l'adresse. Les tables et les réglages sont les mêmes : rien n'est à recopier. La version 2 n'ajoute une table ou une colonne qu'à votre demande. Pour revenir en arrière, remettez `v1` : ce que la version 2 a ajouté est gardé, et ignoré. L'adresse `v1/` et les liens publics déjà diffusés restent en service ; les nouveautés vont dans `v2/`.
 
 L'adresse sans numéro (`https://lab17bis.github.io/grist-projet/`) suit la version en cours de développement. Elle sert à essayer les nouveautés ; ne l'utilisez pas pour un document en service.
 

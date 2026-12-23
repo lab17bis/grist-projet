@@ -18,7 +18,7 @@ def ancien_document():
     """Document installé par une version précédente : sans Volets, sans Actions.Volet, anciennes formules et règles."""
     tables = {}
     for t, cols in SCHEMA['tables'].items():
-        if t == 'Volets': continue
+        if t in ('Volets', 'Indicateurs'): continue
         c = {}
         for x in cols:
             if t == 'Actions' and x['id'] == 'Volet': continue
@@ -31,7 +31,7 @@ def ancien_document():
     tables['Projets']['colonnes']['Visibilite']['widgetOptions'] = json.dumps({'choices': ['Ouvert', 'Restreint']})
     tables['Projets']['lignes'] = [{'id': 1, 'Titre': 'Projet A', 'Phase': 'Cadrage', 'Etat': 'En cours', 'Visibilite': 'Ouvert'}]
     tables['Actions']['lignes'] = [{'id': 1, 'Projet': 1, 'Intitule': 'Action 1', 'Etat': 'À faire', 'Type': 'Action'}]
-    res = [r for r in SCHEMA['acl']['resources'] if r['tableId'] != 'Volets']
+    res = [r for r in SCHEMA['acl']['resources'] if r['tableId'] not in ('Volets', 'Indicateurs')]
     ids = {r['id'] for r in res}
     regles = []
     for i, r in enumerate(SCHEMA['acl']['rules']):
@@ -117,7 +117,7 @@ with sync_playwright() as p:
     regv = [r for r in a['regles'] if any(x['id'] == r['resource'] for x in rv)]
     verifier('règles d\'accès des volets posées', len(rv) == 2 and len(regv) == len([r for r in SCHEMA['acl']['rules'] if r['resource'] in (20, 21)]), (len(rv), len(regv)))
     fs = [r for r in a['regles'] if str(r.get('memo', '')).startswith('Projet en fiche seule')]
-    verifier('règles « Fiche seule » sur actions, journal, documents (et volets)', len(fs) == 4, len(fs))
+    verifier('règles « Fiche seule » sur actions, journal, documents (et volets)', len(fs) == (5 if 'Indicateurs' in d else 4), (len(fs), 'Indicateurs' in d))
     def pos(memo, table):
         rid = [x['id'] for x in a['res'] if x['tableId'] == table and x['colIds'] == '*'][0]
         return [r['rulePos'] for r in a['regles'] if r['resource'] == rid and r['memo'].startswith(memo)][0]

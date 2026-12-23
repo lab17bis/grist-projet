@@ -13,6 +13,9 @@ Le widget s'appuie sur un document Grist qui contient les tables suivantes.
 | `Journal` | Commentaires datés laissés au fil du projet. |
 | `Documents` | Liens vers les documents du projet (Nextcloud, Docs). |
 | `Volets` | Volets (axes, dimensions) d'un projet : nom, description, responsables, membres, `Ecriture_reservee`. Une action se rattache à un volet par `Actions.Volet`. |
+| `Indicateurs` | Facultative. Ce qu'un projet mesure : nom, unité, départ, cible, valeur, date du relevé. Mêmes droits que les actions du projet. |
+
+Colonnes facultatives de `Projets` : `Bilan`, `Reussites`, `Difficultes`, `A_refaire`, `Reutilisable` et `Bilan_catalogue` (case : le bilan peut être montré dans le catalogue). Un document installé avant leur arrivée fonctionne sans elles ; le widget propose de les ajouter.
 
 ## Valeurs de référence
 

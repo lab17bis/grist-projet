@@ -325,7 +325,7 @@ with sync_playwright() as p:
     # Vue d'ensemble
     pg.goto(BASE + "/#/pilotage")
     pg.wait_for_timeout(400)
-    ok("pilotage : 4 chiffres clés", pg.locator(".sp-chiffre").count() == 4)
+    ok("pilotage : 4 chiffres clés", pg.locator(".lab-chiffre").count() == 4)
     ok("pilotage : kanban des phases (6 colonnes)", pg.locator(".sp-colonne").count() == 6, pg.locator(".sp-colonne").count())
     ok("pilotage : projets à relancer", pg.locator("h2:has-text('Projets à relancer')").count() == 1)
     ok("pilotage : calendrier", pg.locator(".sp-gantt").count() == 1)

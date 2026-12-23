@@ -177,7 +177,13 @@
    ],
    "Echeance": "2026-06-30",
    "Visibilite": "Ouvert",
-   "Maj_le": 1782000000
+   "Maj_le": 1782000000,
+   "Bilan": "Le guide est utilisé par quatre services. Les courriers types sont passés de deux pages à une seule.",
+   "Reussites": "Écrire les modèles avec les agents qui les envoient, sur de vrais courriers.",
+   "Difficultes": "Obtenir la relecture juridique dans les délais.",
+   "A_refaire": "Associer le service juridique dès le cadrage.",
+   "Reutilisable": "Guide des écrits : https://exemple.fr/guide-des-ecrits\nGrille de relecture : https://exemple.fr/grille-de-relecture",
+   "Bilan_catalogue": true
   }
  ],
  "Actions": [
@@ -494,6 +500,38 @@
    "Communication": "Montant global",
    "Public_montant": 4500,
    "Public_realise": 0
+  }
+ ],
+ "Indicateurs": [
+  {
+   "id": 1,
+   "Projet": 1,
+   "Nom": "Nouveaux agents reçus dans la première semaine",
+   "Unite": "%",
+   "Depart": 40,
+   "Cible": 90,
+   "Valeur": 78,
+   "Releve_le": "2026-10-05"
+  },
+  {
+   "id": 2,
+   "Projet": 1,
+   "Nom": "Délai avant l’ouverture des accès",
+   "Unite": "jours",
+   "Depart": 12,
+   "Cible": 3,
+   "Valeur": 5,
+   "Releve_le": "2026-10-12"
+  },
+  {
+   "id": 3,
+   "Projet": 4,
+   "Nom": "Courriers réécrits en langage clair",
+   "Unite": "",
+   "Depart": 0,
+   "Cible": 20,
+   "Valeur": 20,
+   "Releve_le": "2026-06-30"
   }
  ]
 }
