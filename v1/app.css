@@ -214,25 +214,6 @@ body {
 .sp-barre--bloque { background: var(--background-flat-error); }
 .sp-gantt__legende { font-size: .75rem; color: var(--text-mention-grey); margin-top: .5rem; }
 
-/* Chiffres clés */
-.sp-chiffres {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: 1rem;
-  margin: 0 0 1rem;
-  padding: 0;
-  list-style: none;
-}
-.sp-chiffre {
-  margin: 0;
-  padding: 1rem 1.25rem;
-  background: var(--background-alt-grey);
-  border-left: 4px solid var(--border-action-high-blue-france);
-}
-.sp-chiffre--error { border-left-color: var(--border-plain-error); }
-.sp-chiffre--warning { border-left-color: var(--border-plain-warning); }
-.sp-chiffre__valeur { display: block; font-size: 2rem; font-weight: 700; line-height: 2.5rem; color: var(--text-title-grey); }
-.sp-chiffre__libelle { display: block; font-size: .875rem; color: var(--text-mention-grey); }
 
 .sp-table .sp-badges { margin: 0; }
 .sp-table button.fr-link { text-align: left; }
@@ -407,3 +388,20 @@ body {
 .sp-charge__piste { display: flex; height: .5rem; background: var(--background-contrast-grey); }
 .sp-charge__retard { background: var(--background-flat-error); }
 .sp-charge__reste { background: var(--background-action-high-blue-france); }
+
+/* Bilan d'un projet et indicateurs. */
+.sp-bilan { margin: 0 0 2rem; }
+.sp-bilan__resume { background: var(--background-alt-green-emeraude); box-shadow: inset 4px 0 0 0 var(--border-plain-success); padding: 1rem 1.25rem; }
+.sp-bilan__grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(17rem, 40%)), 1fr)); gap: 1rem 1.5rem; margin-bottom: 1rem; }
+.sp-bilan__case { border-top: 2px solid var(--border-plain-blue-france); padding-top: .75rem; }
+.sp-bilan__case h3 { margin-bottom: .5rem; }
+.sp-bilan__liste { margin: 0; padding: 0; list-style: none; }
+.sp-bilan .sp-actions-ligne, .sp-indicateurs .sp-actions-ligne { align-items: center; }
+.sp-indicateurs__tete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .5rem 1rem; }
+.sp-indicateurs__tete .fr-btn { margin: 0; }
+.sp-indicateurs__liste { list-style: none; margin: .75rem 0 0; padding: 0; }
+.sp-indicateurs__liste > li { border-top: 1px solid var(--border-default-grey); padding: .75rem 0 .25rem; }
+.sp-indicateurs .sp-jauge { display: block; height: .5rem; margin: .5rem 0; max-width: none; width: 100%; }
+.sp-indicateur__ligne { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; }
+.sp-indicateur__valeur { font-size: 1.25rem; font-weight: 700; color: var(--text-title-blue-france); }
+.sp-indicateurs__champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0 1rem; align-items: start; }

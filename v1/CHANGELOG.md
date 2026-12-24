@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 2026-12-24
+
+- **Correction importante, règles d'accès** : installé dans un document où grist-annuaire avait déjà posé ses règles, l'outil créait ses tables sans leurs règles, et un projet « Restreint » restait visible de toutes les personnes invitées. Les règles sont maintenant posées dans tous les cas, sans toucher à celles de l'annuaire. Un document déjà concerné affiche un message à ses propriétaires, qui le corrigent d'un clic.
+- Une table `Indicateurs` que vous avez créée pour autre chose n'est jamais modifiée.
+- Prêt pour une future version : quand le dépôt en annonce une, les propriétaires du document peuvent changer de version depuis l'éditeur, sans rien recopier. Rien ne s'affiche pour l'instant.
+- Bilan d'un projet : ce qui a marché, ce qui a été difficile, à refaire autrement, réutilisable. Une case décide s'il est montré dans le catalogue.
+- Indicateurs d'un projet : départ, cible, valeur et date du relevé.
+- Table `Indicateurs` et colonnes de bilan facultatives : proposées aux propriétaires, jamais réclamées.
+- Bandeau de chiffres harmonisé dans tous les widgets : même présentation, mêmes repères au téléphone et en thème sombre.
+
 ## 2026-12-23
 
 - Les personnes qui ne sont pas propriétaires ne voient plus d'avertissement à tort (document à mettre à jour, colonnes manquantes, règles à installer) : Grist leur masque ces informations, le widget ne peut pas conclure.
